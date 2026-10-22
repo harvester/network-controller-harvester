@@ -424,7 +424,7 @@ func (v *Validator) validateHostNetworkConfig(newhnc *networkv1.HostNetworkConfi
 		}
 	}
 
-	// a cluster network with isolated uplinks (switchless mesh) is reserved for the storage and RWX networks
+	// a cluster network with isolated uplinks (switchless mesh) is reserved for the storage, RWX and VM migration networks
 	isolated, err := utils.IsIsolatedClusterNetwork(newhnc.Spec.ClusterNetwork, v.vcCache)
 	if err != nil {
 		return err

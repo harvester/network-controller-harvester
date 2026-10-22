@@ -42,8 +42,10 @@ const (
 	RWXNetworkAnnotation             = "rwx-network.settings.harvesterhci.io"
 	RWXNetworkNetAttachDefPrefix     = "rwx-network-"
 	// RWXNetworkManagedLabel marks the HostNetworkConfig which Harvester creates and owns for the rwx-network setting
-	RWXNetworkManagedLabel           = RWXNetworkAnnotation + "/managed"
-	ExclusiveVlanStorageNetworkLabel = StorageNetworkAnnotation + "/exclusivevlan"
+	RWXNetworkManagedLabel = RWXNetworkAnnotation + "/managed"
+	// defined in Harvester pkg/controller/master/kubevirt/vm_migration_network.go
+	VMMigrationNetworkNetAttachDefPrefix = "vm-migration-network-"
+	ExclusiveVlanStorageNetworkLabel     = StorageNetworkAnnotation + "/exclusivevlan"
 
 	// K8s well known annotation, RKE2 annotates the Harvester node
 	K8sNodeProvidedIP = "alpha.kubernetes.io/provided-node-ip"
