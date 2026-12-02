@@ -58,8 +58,8 @@ replace (
 	k8s.io/mount-utils => k8s.io/mount-utils v0.31.1
 	k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.24.10
 	k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.24.10
-	kubevirt.io/api => github.com/kubevirt/api v1.8.4
-	kubevirt.io/client-go => github.com/kubevirt/client-go v1.8.4
+	kubevirt.io/api => github.com/kubevirt/api v1.9.0
+	kubevirt.io/client-go => github.com/kubevirt/client-go v1.9.0
 	launchpad.net/gocheck v0.0.0-20140225173054-000000000087 => github.com/go-check/check v0.0.0-20180628173108-788fd7840127
 	sigs.k8s.io/cluster-api => sigs.k8s.io/cluster-api v1.7.3
 	sigs.k8s.io/controller-runtime => sigs.k8s.io/controller-runtime v0.19.7
@@ -91,7 +91,7 @@ require (
 	k8s.io/apiextensions-apiserver v0.34.3
 	k8s.io/apimachinery v0.34.3
 	k8s.io/client-go v12.0.0+incompatible
-	kubevirt.io/api v1.7.0
+	kubevirt.io/api v1.9.0
 	sigs.k8s.io/controller-runtime v0.20.2
 )
 
@@ -162,10 +162,10 @@ require (
 	k8s.io/gengo v0.0.0-20250130153323-76c5745d3511 // indirect
 	k8s.io/gengo/v2 v2.0.0-20250207200755-1244d31929d7 // indirect
 	k8s.io/klog v1.0.0 // indirect
-	k8s.io/klog/v2 v2.130.1 // indirect
+	k8s.io/klog/v2 v2.140.0 // indirect
 	k8s.io/kube-aggregator v0.32.1 // indirect
 	k8s.io/kube-openapi v0.31.9 // indirect
-	k8s.io/utils v0.0.0-20251002143259-bc988d571ff4 // indirect
+	k8s.io/utils v0.0.0-20260319190234-28399d86e0b5 // indirect
 	kubevirt.io/containerized-data-importer-api v1.64.0 // indirect
 	kubevirt.io/controller-lifecycle-operator-sdk/api v0.2.4 // indirect
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
