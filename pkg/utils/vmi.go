@@ -3,12 +3,19 @@ package utils
 import (
 	"fmt"
 
-	mapset "github.com/deckarep/golang-set/v2"
+	mapset "github.com/deckarep/golang-set/v3"
 	nadv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
 	kubevirtv1 "kubevirt.io/api/core/v1"
 
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
 )
+
+// NodeFilter represents a set of node names. It is an interface satisfied by both
+// github.com/deckarep/golang-set/v2 and github.com/deckarep/golang-set/v3 Set[string].
+type NodeFilter interface {
+	Cardinality() int
+	Contains(val ...string) bool
+}
 
 type VmiGetter struct {
 	VmiCache ctlkubevirtv1.VirtualMachineInstanceCache
@@ -20,7 +27,7 @@ func NewVmiGetter(vmiCache ctlkubevirtv1.VirtualMachineInstanceCache) *VmiGetter
 
 // WhoUseNad requires adding network indexer to the vmi cache before invoking it
 // when filterFlag is true, it ensures the return vmis are on the given nodesFilter
-func (v *VmiGetter) WhoUseNad(nad *nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter mapset.Set[string]) ([]*kubevirtv1.VirtualMachineInstance, error) {
+func (v *VmiGetter) WhoUseNad(nad *nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter NodeFilter) ([]*kubevirtv1.VirtualMachineInstance, error) {
 	// multus network name can be <networkName> or <namespace>/<networkName>
 	// ref: https://github.com/kubevirt/client-go/blob/148fa0d1c7e83b7a56606a7ca92394ba6768c9ac/api/v1/schema.go#L1436-L1439
 
@@ -65,7 +72,7 @@ func (v *VmiGetter) WhoUseNad(nad *nadv1.NetworkAttachmentDefinition, filterFlag
 
 // Get the vmi lists who uses a group of nads,
 // note: duplicated vmis may exist when they attache to mutli nads
-func (v *VmiGetter) WhoUseNads(nads []*nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter mapset.Set[string]) ([]*kubevirtv1.VirtualMachineInstance, error) {
+func (v *VmiGetter) WhoUseNads(nads []*nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter NodeFilter) ([]*kubevirtv1.VirtualMachineInstance, error) {
 	vmis := make([]*kubevirtv1.VirtualMachineInstance, 0)
 	for _, nad := range nads {
 		// get all vmis on this nad
@@ -79,7 +86,7 @@ func (v *VmiGetter) WhoUseNads(nads []*nadv1.NetworkAttachmentDefinition, filter
 }
 
 // Get the vmi name list who uses the nad
-func (v *VmiGetter) VmiNamesWhoUseNad(nad *nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter mapset.Set[string]) ([]string, error) {
+func (v *VmiGetter) VmiNamesWhoUseNad(nad *nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter NodeFilter) ([]string, error) {
 	vmis, err := v.WhoUseNad(nad, filterFlag, nodesFilter)
 	if err != nil {
 		return nil, err
@@ -90,7 +97,7 @@ func (v *VmiGetter) VmiNamesWhoUseNad(nad *nadv1.NetworkAttachmentDefinition, fi
 
 // Get the vmi name list who uses a group of nads,
 // note: duplicated names are removed
-func (v *VmiGetter) VmiNamesWhoUseNads(nads []*nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter mapset.Set[string]) ([]string, error) {
+func (v *VmiGetter) VmiNamesWhoUseNads(nads []*nadv1.NetworkAttachmentDefinition, filterFlag bool, nodesFilter NodeFilter) ([]string, error) {
 	vmis, err := v.WhoUseNads(nads, filterFlag, nodesFilter)
 	if err != nil {
 		return nil, err
