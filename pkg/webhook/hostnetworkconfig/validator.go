@@ -424,6 +424,10 @@ func (v *Validator) validateHostNetworkConfig(newhnc *networkv1.HostNetworkConfi
 		}
 	}
 
+	if err := checkIsolatedClusterNetwork(newhnc, v.vcCache); err != nil {
+		return err
+	}
+
 	hostnetworkconfigs, err := v.hncCache.List(labels.Everything())
 	if err != nil {
 		return err
@@ -461,6 +465,26 @@ func (v *Validator) validateHostNetworkConfig(newhnc *networkv1.HostNetworkConfi
 		}
 	}
 
+	return nil
+}
+
+// checkIsolatedClusterNetwork rejects host networks on a cluster network with isolated uplinks (switchless mesh).
+// Such a network is reserved for the storage, RWX and VM migration networks. The one exception is the
+// HostNetworkConfig that Harvester creates for the rwx-network setting: it gives each node a static IP so the
+// nodes can reach the Longhorn share-manager pods, and that traffic stays between direct neighbours. The
+// RWX-managed label can't be added or removed by users (see checkRWXManaged), so it can't be used to bypass
+// this check.
+func checkIsolatedClusterNetwork(hnc *networkv1.HostNetworkConfig, vcCache ctlnetworkv1.VlanConfigCache) error {
+	if utils.HasRWXNetworkManagedLabelKey(hnc.Labels) {
+		return nil
+	}
+	isolated, err := utils.IsIsolatedClusterNetwork(hnc.Spec.ClusterNetwork, vcCache)
+	if err != nil {
+		return err
+	}
+	if isolated {
+		return fmt.Errorf("cluster network %s uses isolated uplinks (switchless mesh) and can't carry host networks", hnc.Spec.ClusterNetwork)
+	}
 	return nil
 }
 
