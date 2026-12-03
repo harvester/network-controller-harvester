@@ -280,7 +280,9 @@ func (v *Validator) checkUplinkModeOnClusterNetwork(vc *networkv1.VlanConfig) er
 		return err
 	}
 	for _, hnc := range hncs {
-		if hnc.DeletionTimestamp == nil && hnc.Spec.ClusterNetwork == vc.Spec.ClusterNetwork {
+		// the HostNetworkConfig Harvester creates for the rwx-network setting belongs to the RWX network
+		if hnc.DeletionTimestamp == nil && hnc.Spec.ClusterNetwork == vc.Spec.ClusterNetwork &&
+			!utils.HasRWXNetworkManagedLabelKey(hnc.Labels) {
 			inUse = append(inUse, "hostnetworkconfig "+hnc.Name)
 		}
 	}

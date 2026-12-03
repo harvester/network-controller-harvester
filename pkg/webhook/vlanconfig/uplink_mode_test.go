@@ -95,6 +95,12 @@ func TestCheckUplinkModeOnClusterNetwork(t *testing.T) {
 		{name: "isolated while a host network config uses the cluster network",
 			hncs:  []*networkv1.HostNetworkConfig{{ObjectMeta: metav1.ObjectMeta{Name: "hnc"}, Spec: networkv1.HostNetworkConfigSpec{ClusterNetwork: "storage", VlanID: 10, Mode: "dhcp"}}},
 			newVC: vcOn("vc1", "storage", networkv1.UplinkModeIsolated), wantErr: true},
+		{name: "isolated while the RWX-managed host network config uses the cluster network",
+			hncs: []*networkv1.HostNetworkConfig{{
+				ObjectMeta: metav1.ObjectMeta{Name: "rwx-network", Labels: map[string]string{utils.RWXNetworkManagedLabel: utils.ValueTrue}},
+				Spec:       networkv1.HostNetworkConfigSpec{ClusterNetwork: "storage", VlanID: 10, Mode: "static"},
+			}},
+			newVC: vcOn("vc1", "storage", networkv1.UplinkModeIsolated)},
 		{name: "isolated while a host network config uses another cluster network",
 			hncs:  []*networkv1.HostNetworkConfig{{ObjectMeta: metav1.ObjectMeta{Name: "hnc"}, Spec: networkv1.HostNetworkConfigSpec{ClusterNetwork: "data", VlanID: 10, Mode: "dhcp"}}},
 			newVC: vcOn("vc1", "storage", networkv1.UplinkModeIsolated)},
