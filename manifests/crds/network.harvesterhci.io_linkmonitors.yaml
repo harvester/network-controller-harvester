@@ -40,6 +40,19 @@ spec:
             type: object
           spec:
             properties:
+              neighborDiscovery:
+                description: |-
+                  NeighborDiscovery configures LLDP/CDP neighbor discovery on the physical
+                  NICs (type device) that this link monitor matches.
+                properties:
+                  mode:
+                    description: Mode defaults to Receive when it is empty.
+                    enum:
+                    - Disabled
+                    - Receive
+                    - TransmitReceive
+                    type: string
+                type: object
               nodeSelector:
                 additionalProperties:
                   type: string
@@ -98,6 +111,54 @@ spec:
                         type: integer
                       name:
                         type: string
+                      neighbors:
+                        description: |-
+                          Neighbors lists the devices discovered on this link with LLDP or CDP.
+                          More than one neighbor on one physical NIC usually means that a switch
+                          without LLDP support is forwarding the frames of other devices.
+                        items:
+                          description: LinkNeighbor is a device discovered on a link
+                            with LLDP or CDP.
+                          properties:
+                            capabilities:
+                              items:
+                                type: string
+                              type: array
+                            chassisID:
+                              type: string
+                            managementAddresses:
+                              items:
+                                type: string
+                              type: array
+                            mauType:
+                              description: MAUType is the IEEE 802.3 PHY type the
+                                neighbor reports for its port, for example 10GBASE-T.
+                              type: string
+                            mtu:
+                              type: integer
+                            portDescription:
+                              type: string
+                            portID:
+                              description: PortID is the switch port that the link
+                                is connected to.
+                              type: string
+                            protocol:
+                              enum:
+                              - lldp
+                              - cdp
+                              type: string
+                            systemDescription:
+                              type: string
+                            systemName:
+                              type: string
+                            vlan:
+                              description: VLAN is the port (native) VLAN ID that
+                                the neighbor advertises.
+                              type: integer
+                          required:
+                          - protocol
+                          type: object
+                        type: array
                       promiscuous:
                         type: boolean
                       state:
