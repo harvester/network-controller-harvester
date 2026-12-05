@@ -60,4 +60,9 @@ type LinkStatus struct {
 	State LinkState `json:"state,omitempty"`
 	// +optional
 	MasterIndex int `json:"masterIndex,omitempty"`
+	// Speed is the negotiated link speed in Mb/s as reported by the kernel.
+	// It is omitted when the speed is unknown, for example when the link has
+	// no carrier or the driver does not report a speed.
+	// +optional
+	Speed int `json:"speed,omitempty"`
 }
