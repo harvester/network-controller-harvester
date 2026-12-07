@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+test_dir=$(mktemp -d)
+trap 'rm -rf "$test_dir"' EXIT
+
+CGO_ENABLED=0 go test -c -tags=integration -o "$test_dir/iface.test" ./pkg/network/iface
+# Privileges are confined to a disposable container and network namespaces.
+docker run --rm --network none --privileged \
+    --mount "type=bind,src=$test_dir/iface.test,dst=/iface.test,readonly" \
+    busybox:1.37.0 /iface.test -test.v -test.timeout=60s -test.run TestHostInterface

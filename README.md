@@ -50,6 +50,25 @@ Run `make generate` to generate related codes.
 /go/src/github.com/harvester/network-controller-harvester$ make generate
 ```
 
+### Host network packet tests
+
+Run `scripts/test-network` with Go and Docker installed. It runs the
+[interface tests](pkg/network/iface/host_integration_test.go) in disposable Linux
+network namespaces inside a privileged container with no external network.
+The tests cover native VLAN 1, tagged VLAN 1, VLAN 2011, TCP forwarding with
+reverse-path filtering enabled, and preservation of management traffic on cleanup.
+
+When the bridge's host port has VLAN 1 as its PVID with egress untagged, HNC uses
+a bridge-mode macvlan named `<bridge>.1`. This receives native traffic without
+changing the parent bridge's VLAN flags or addresses. Explicitly tagged VLAN 1
+and other VLANs continue to use VLAN subinterfaces.
+
+An existing VLAN 1 subinterface on a native bridge is reported as a conflict;
+the controller does not replace it automatically because it may hold a lease or
+VIP. Recreate the owning HostNetworkConfig after draining its consumers. For an
+RWX-managed HNC, do this through the `rwx-network` setting after removing its RWX
+workloads. The E2E suite creates a fresh HNC and does not need this migration.
+
 ### Chart
 
 The chart definition is managed on a central repo `https://github.com/harvester/charts`. Changes need to be sent to it.

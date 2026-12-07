@@ -130,7 +130,7 @@ func (h *Handler) OnChange(_ string, hnc *networkv1.HostNetworkConfig) (*network
 		return hnc, h.updateHostNetworkReadyStatus(hnc, err, nil)
 	}
 
-	if err = bridgelink.CreateVlanSubInterface(hnc.Spec.VlanID); err != nil {
+	if err = bridgelink.CreateHostInterface(hnc.Spec.VlanID); err != nil {
 		return hnc, h.updateHostNetworkReadyStatus(hnc, err, nil)
 	}
 
@@ -245,7 +245,7 @@ func (h *Handler) removeHostNetworkInterface(hnc *networkv1.HostNetworkConfig) e
 		return fmt.Errorf("del bridge vlanconfig %d failed for %s, error: %w", hnc.Spec.VlanID, v.Bridge().Name, err)
 	}
 
-	if err := bridgelink.DelVlanSubInterface(hnc.Spec.VlanID); err != nil {
+	if err := bridgelink.DeleteHostInterface(hnc.Spec.VlanID); err != nil {
 		return fmt.Errorf("del vlan subinterface %d failed for %s, error: %w", hnc.Spec.VlanID, v.Bridge().Name, err)
 	}
 
