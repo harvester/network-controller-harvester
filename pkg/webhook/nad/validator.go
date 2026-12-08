@@ -16,6 +16,7 @@ import (
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
 	ctlnetworkv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/network.harvesterhci.io/v1beta1"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
+	"github.com/harvester/harvester-network-controller/pkg/utils/vmgetter"
 )
 
 const (
@@ -325,7 +326,7 @@ func (v *Validator) checkRoute(config string) error {
 }
 
 func (v *Validator) checkVmi(nad *cniv1.NetworkAttachmentDefinition) error {
-	vmiGetter := utils.NewVmiGetter(v.vmiCache)
+	vmiGetter := vmgetter.NewVmiGetter(v.vmiCache)
 	// get all, no filter
 	if vmiStrList, err := vmiGetter.VmiNamesWhoUseNad(nad, false, nil); err != nil {
 		return err
@@ -337,7 +338,7 @@ func (v *Validator) checkVmi(nad *cniv1.NetworkAttachmentDefinition) error {
 }
 
 func (v *Validator) checkVM(nad *cniv1.NetworkAttachmentDefinition) error {
-	vmGetter := utils.NewVMGetter(v.vmCache)
+	vmGetter := vmgetter.NewVMGetter(v.vmCache)
 
 	if vmStrList, err := vmGetter.VMNamesWhoUseNad(nad); err != nil {
 		return err

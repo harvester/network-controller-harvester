@@ -8,6 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
+	"k8s.io/client-go/rest"
 
 	"github.com/harvester/harvester-network-controller/pkg/apis/network.harvesterhci.io/v1beta1"
 	networktype "github.com/harvester/harvester-network-controller/pkg/generated/clientset/versioned/typed/network.harvesterhci.io/v1beta1"
@@ -45,6 +46,10 @@ func (c HostNetworkConfigClient) Watch(opts metav1.ListOptions) (watch.Interface
 
 func (c HostNetworkConfigClient) Patch(name string, pt types.PatchType, data []byte, subresources ...string) (result *v1beta1.HostNetworkConfig, err error) {
 	return c().Patch(context.TODO(), name, pt, data, metav1.PatchOptions{}, subresources...)
+}
+
+func (c HostNetworkConfigClient) WithImpersonation(_ rest.ImpersonationConfig) (generic.NonNamespacedClientInterface[*v1beta1.HostNetworkConfig, *v1beta1.HostNetworkConfigList], error) {
+	return c, nil
 }
 
 type HostNetworkConfigCache func() networktype.HostNetworkConfigInterface
