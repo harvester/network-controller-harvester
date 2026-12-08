@@ -6,18 +6,19 @@ import (
 	"reflect"
 	"strings"
 
-	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/harvester/webhook/pkg/server/admission"
 	admissionregv1 "k8s.io/api/admissionregistration/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/sets"
 
 	networkv1 "github.com/harvester/harvester-network-controller/pkg/apis/network.harvesterhci.io/v1beta1"
 	ctlcniv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/k8s.cni.cncf.io/v1"
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
 	ctlnetworkv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/network.harvesterhci.io/v1beta1"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
+	"github.com/harvester/harvester-network-controller/pkg/utils/vmgetter"
 )
 
 const (
@@ -148,7 +149,7 @@ func (v *Validator) Update(req *admission.Request, oldObj, newObj runtime.Object
 	return nil
 }
 
-func getAffectedNodes(oldVc, newVc *networkv1.VlanConfig, oldNodes, newNodes mapset.Set[string]) mapset.Set[string] {
+func getAffectedNodes(oldVc, newVc *networkv1.VlanConfig, oldNodes, newNodes sets.Set[string]) sets.Set[string] {
 	// when vlanconfig's MTU/uplink/... is changed, all oldNodes are always affected, all vmis on them should be stopped
 	if (oldVc.Spec.ClusterNetwork != newVc.Spec.ClusterNetwork) || !reflect.DeepEqual(oldVc.Spec.Uplink, newVc.Spec.Uplink) {
 		return oldNodes
@@ -201,33 +202,33 @@ func (v *Validator) Resource() admission.Resource {
 	}
 }
 
-func (v *Validator) checkOverlaps(vc *networkv1.VlanConfig, nodes mapset.Set[string]) error {
+func (v *Validator) checkOverlaps(vc *networkv1.VlanConfig, nodes sets.Set[string]) error {
 	if nodes == nil {
 		return nil
 	}
-	overlapNods := mapset.NewSet[string]()
-	for node := range nodes.Iter() {
+	overlapNodes := sets.New[string]()
+	for node := range nodes {
 		vsName := utils.Name("", vc.Spec.ClusterNetwork, node)
 		if vs, err := v.vsCache.Get(vsName); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		} else if err == nil && vs.Status.VlanConfig != vc.Name {
 			// The vlanconfig is found means a vlanconfig with the same cluster network has been taken effect on this node.
-			overlapNods.Add(node)
+			overlapNodes.Insert(node)
 		}
 	}
 
-	if overlapNods.Cardinality() > 0 {
-		return fmt.Errorf("it overlaps with other vlanconfigs matching node(s) %v", overlapNods.ToSlice())
+	if overlapNodes.Len() > 0 {
+		return fmt.Errorf("it overlaps with other vlanconfigs matching node(s) %v", sets.List(overlapNodes))
 	}
 
 	return nil
 }
 
 // checkVmi is to confirm if any VMI exists on the affected nodes. Those VMIs must be stopped in advance.
-func (v *Validator) checkVmi(vc *networkv1.VlanConfig, nodes mapset.Set[string]) error {
+func (v *Validator) checkVmi(vc *networkv1.VlanConfig, nodes sets.Set[string]) error {
 	// note: the vlanconfig's selector may select empty node, e.g. a place-holder vlanconfig
 	// when those given nodes are empty, surely no vmi exists on them
-	if nodes == nil || nodes.Cardinality() == 0 {
+	if nodes == nil || nodes.Len() == 0 {
 		return nil
 	}
 
@@ -237,7 +238,7 @@ func (v *Validator) checkVmi(vc *networkv1.VlanConfig, nodes mapset.Set[string])
 		return err
 	}
 
-	vmiGetter := utils.NewVmiGetter(v.vmiCache)
+	vmiGetter := vmgetter.NewVmiGetter(v.vmiCache)
 	// get vmis on the given nodes
 	if vmiStrList, err := vmiGetter.VmiNamesWhoUseNads(nads, true, nodes); err != nil {
 		return err
@@ -249,8 +250,8 @@ func (v *Validator) checkVmi(vc *networkv1.VlanConfig, nodes mapset.Set[string])
 
 // getMatchNodes retrieves the matched nodes from the VlanConfig's annotations
 // and returns them as a set.
-func getMatchNodes(vc *networkv1.VlanConfig) (mapset.Set[string], error) {
-	empty := mapset.NewSet[string]()
+func getMatchNodes(vc *networkv1.VlanConfig) (sets.Set[string], error) {
+	empty := sets.New[string]()
 	if vc == nil || vc.Annotations == nil || vc.Annotations[utils.KeyMatchedNodes] == "" {
 		return empty, nil
 	}
@@ -260,7 +261,7 @@ func getMatchNodes(vc *networkv1.VlanConfig) (mapset.Set[string], error) {
 		return empty, err
 	}
 
-	return mapset.NewSet(matchedNodes...), nil
+	return sets.New(matchedNodes...), nil
 }
 
 func (v *Validator) validateMTU(current *networkv1.VlanConfig) error {
@@ -295,8 +296,8 @@ func (v *Validator) validateMTU(current *networkv1.VlanConfig) error {
 }
 
 // checkNetworkNadsAttached checks if storage network or rwx network nads are still attached
-func (v *Validator) checkNetworkNadsAttached(vc *networkv1.VlanConfig, nodes mapset.Set[string]) error {
-	if nodes == nil || nodes.Cardinality() == 0 {
+func (v *Validator) checkNetworkNadsAttached(vc *networkv1.VlanConfig, nodes sets.Set[string]) error {
+	if nodes == nil || nodes.Len() == 0 {
 		return nil
 	}
 

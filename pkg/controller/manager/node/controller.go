@@ -2,16 +2,17 @@ package node
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/sirupsen/logrus"
 
-	mapset "github.com/deckarep/golang-set/v2"
 	ctlcorev1 "github.com/rancher/wrangler/pkg/generated/controllers/core/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/util/sets"
 
 	networkv1 "github.com/harvester/harvester-network-controller/pkg/apis/network.harvesterhci.io/v1beta1"
 	"github.com/harvester/harvester-network-controller/pkg/config"
@@ -128,18 +129,20 @@ func (h Handler) updateHostNetworkConfigMatchedNodeAnnotation(hnc *networkv1.Hos
 		return fmt.Errorf("failed to convert label selector, hnc: %s, error: %w", hnc.Name, err)
 	}
 
-	s := mapset.NewSet[string]()
+	s := sets.New[string]()
 	if hnc.Annotations != nil && hnc.Annotations[utils.KeyMatchedNodes] != "" {
-		if err := s.UnmarshalJSON([]byte(hnc.Annotations[utils.KeyMatchedNodes])); err != nil {
+		var nodes []string
+		if err := json.Unmarshal([]byte(hnc.Annotations[utils.KeyMatchedNodes]), &nodes); err != nil {
 			return err
 		}
+		s.Insert(nodes...)
 	}
 
 	newSet := s.Clone()
 	if ok := selector.Matches(labels.Set(node.Labels)); ok {
-		newSet.Add(node.Name)
+		newSet.Insert(node.Name)
 	} else {
-		newSet.Remove(node.Name)
+		newSet.Delete(node.Name)
 	}
 
 	if newSet.Equal(s) {
@@ -150,7 +153,7 @@ func (h Handler) updateHostNetworkConfigMatchedNodeAnnotation(hnc *networkv1.Hos
 	if hncCopy.Annotations == nil {
 		hncCopy.Annotations = map[string]string{}
 	}
-	bytes, err := newSet.MarshalJSON()
+	bytes, err := json.Marshal(sets.List(newSet))
 	if err != nil {
 		return err
 	}
@@ -168,18 +171,20 @@ func (h Handler) updateMatchedNodeAnnotation(vc *networkv1.VlanConfig, node *cor
 		return err
 	}
 
-	s := mapset.NewSet[string]()
+	s := sets.New[string]()
 	if vc.Annotations != nil && vc.Annotations[utils.KeyMatchedNodes] != "" {
-		if err := s.UnmarshalJSON([]byte(vc.Annotations[utils.KeyMatchedNodes])); err != nil {
+		var nodes []string
+		if err := json.Unmarshal([]byte(vc.Annotations[utils.KeyMatchedNodes]), &nodes); err != nil {
 			return err
 		}
+		s.Insert(nodes...)
 	}
 
 	newSet := s.Clone()
 	if ok := selector.Matches(labels.Set(node.Labels)); ok {
-		newSet.Add(node.Name)
+		newSet.Insert(node.Name)
 	} else {
-		newSet.Remove(node.Name)
+		newSet.Delete(node.Name)
 	}
 
 	if newSet.Equal(s) {
@@ -190,7 +195,7 @@ func (h Handler) updateMatchedNodeAnnotation(vc *networkv1.VlanConfig, node *cor
 	if vcCopy.Annotations == nil {
 		vcCopy.Annotations = map[string]string{}
 	}
-	bytes, err := newSet.MarshalJSON()
+	bytes, err := json.Marshal(sets.List(newSet))
 	if err != nil {
 		return err
 	}
@@ -278,14 +283,15 @@ func (h Handler) removeNodeFromOneVlanConfig(vc *networkv1.VlanConfig, nodeName 
 		return nil
 	}
 
-	s := mapset.NewSet[string]()
-	if err := s.UnmarshalJSON([]byte(vc.Annotations[utils.KeyMatchedNodes])); err != nil {
+	var nodes []string
+	if err := json.Unmarshal([]byte(vc.Annotations[utils.KeyMatchedNodes]), &nodes); err != nil {
 		return err
 	}
+	s := sets.New(nodes...)
 
-	if s.Contains(nodeName) {
-		s.Remove(nodeName)
-		bytes, err := s.MarshalJSON()
+	if s.Has(nodeName) {
+		s.Delete(nodeName)
+		bytes, err := json.Marshal(sets.List(s))
 		if err != nil {
 			return err
 		}

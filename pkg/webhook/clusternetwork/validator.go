@@ -14,6 +14,7 @@ import (
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
 	ctlnetworkv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/network.harvesterhci.io/v1beta1"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
+	"github.com/harvester/harvester-network-controller/pkg/utils/vmgetter"
 )
 
 const (
@@ -219,7 +220,7 @@ func (c *CnValidator) checkMTUOfUpdatedMgmtClusterNetwork(oldCn, newCn *networkv
 		return fmt.Errorf("the MTU can't be changed from %v to %v as nad %s is still attached", oldMtu, newMtu, nad.Name)
 	}
 
-	vmiGetter := utils.NewVmiGetter(c.vmiCache)
+	vmiGetter := vmgetter.NewVmiGetter(c.vmiCache)
 	// get all, no filter
 	if vmiStrList, err := vmiGetter.VmiNamesWhoUseNads(nads, false, nil); err != nil {
 		return err

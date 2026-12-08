@@ -1,19 +1,23 @@
-package utils
+package vmgetter
 
 import (
 	"fmt"
 
-	mapset "github.com/deckarep/golang-set/v2"
 	nadv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
 	kubevirtv1 "kubevirt.io/api/core/v1"
 
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
+	"github.com/harvester/harvester-network-controller/pkg/utils"
 )
 
 const (
-	VMByNetworkIndex = "vm.harvesterhci.io/vm-by-network"
+	VMByNetworkIndex = utils.VMByNetworkIndex
 )
 
+// VMGetter provides helper methods to find VirtualMachines referencing NetworkAttachmentDefinitions.
+// If an external consumer wants to use it, import "github.com/harvester/harvester-network-controller/pkg/utils/vmgetter".
+// Per our investigation, there are no external consumers at the time being.
 type VMGetter struct {
 	vmCache ctlkubevirtv1.VirtualMachineCache
 }
@@ -88,8 +92,8 @@ func (v *VMGetter) VMNamesWhoUseNads(nads []*nadv1.NetworkAttachmentDefinition) 
 		return generateVMNameList(vms), nil
 	}
 
-	// use mapset to remove duplicated names
-	return mapset.NewSet[string](generateVMNameList(vms)...).ToSlice(), nil
+	// use sets.New to remove duplicated names
+	return sets.List(sets.New(generateVMNameList(vms)...)), nil
 }
 
 func generateVMNameList(vms []*kubevirtv1.VirtualMachine) []string {
