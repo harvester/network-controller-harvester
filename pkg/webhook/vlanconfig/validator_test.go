@@ -1146,11 +1146,11 @@ func TestGetMatchNodes(t *testing.T) {
 			assert.Equal(t, tc.wantErr, err != nil)
 
 			if tc.wantErr {
-				assert.True(t, nodes.IsEmpty())
+				assert.Equal(t, 0, nodes.Len())
 			} else {
-				assert.Equal(t, len(tc.wantNodes), nodes.Cardinality())
+				assert.Equal(t, len(tc.wantNodes), nodes.Len())
 				for _, node := range tc.wantNodes {
-					assert.True(t, nodes.Contains(node))
+					assert.True(t, nodes.Has(node))
 				}
 			}
 		})

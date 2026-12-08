@@ -17,6 +17,7 @@ import (
 	kubeovnnetworkv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubeovn.io/v1"
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
+	"github.com/harvester/harvester-network-controller/pkg/utils/vmgetter"
 )
 
 type Validator struct {
@@ -145,7 +146,7 @@ func (v *Validator) canUpdateDHCPSetting(oldSubnet, newSubnet *kubeovnv1.Subnet)
 }
 
 func (v *Validator) checkVmi(nad *cniv1.NetworkAttachmentDefinition) error {
-	vmiGetter := utils.NewVmiGetter(v.vmiCache)
+	vmiGetter := vmgetter.NewVmiGetter(v.vmiCache)
 	// get all, no filter
 	if vmiStrList, err := vmiGetter.VmiNamesWhoUseNad(nad, false, nil); err != nil {
 		return err

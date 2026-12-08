@@ -8,12 +8,12 @@ import (
 	"reflect"
 	"strings"
 
-	mapset "github.com/deckarep/golang-set/v2"
 	"github.com/harvester/webhook/pkg/server/admission"
 	admissionregv1 "k8s.io/api/admissionregistration/v1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/sets"
 
 	nadv1 "github.com/k8snetworkplumbingwg/network-attachment-definition-client/pkg/apis/k8s.cni.cncf.io/v1"
 	ctlcorev1 "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
@@ -24,6 +24,7 @@ import (
 	ctlkubevirtv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/kubevirt.io/v1"
 	ctlnetworkv1 "github.com/harvester/harvester-network-controller/pkg/generated/controllers/network.harvesterhci.io/v1beta1"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
+	"github.com/harvester/harvester-network-controller/pkg/utils/vmgetter"
 )
 
 const (
@@ -216,7 +217,7 @@ func checkRWXManaged(req *admission.Request, hncs ...*networkv1.HostNetworkConfi
 }
 
 func (v *Validator) checkVM(nad *nadv1.NetworkAttachmentDefinition) error {
-	vmGetter := utils.NewVMGetter(v.vmCache)
+	vmGetter := vmgetter.NewVMGetter(v.vmCache)
 
 	if vmStrList, err := vmGetter.VMNamesWhoUseNad(nad); err != nil {
 		return err
@@ -568,7 +569,7 @@ func (v *Validator) checkVCSpansAllNodes(clusterNetwork string) error {
 		return nil
 	}
 
-	matchedNodes := mapset.NewSet[string]()
+	matchedNodes := sets.New[string]()
 
 	vcs, err := v.vcCache.List(labels.Set{
 		utils.KeyClusterNetworkLabel: clusterNetwork,
@@ -586,7 +587,7 @@ func (v *Validator) checkVCSpansAllNodes(clusterNetwork string) error {
 		if err != nil {
 			return err
 		}
-		matchedNodes.Append(vnodes...)
+		matchedNodes.Insert(vnodes...)
 	}
 
 	nodes, err := v.nodeCache.List(labels.Everything())
@@ -605,7 +606,7 @@ func (v *Validator) checkVCSpansAllNodes(clusterNetwork string) error {
 			continue
 		}
 
-		if !matchedNodes.Contains(node.Name) {
+		if !matchedNodes.Has(node.Name) {
 			return fmt.Errorf("vlanconfig does not span %s", node.Name)
 		}
 	}
