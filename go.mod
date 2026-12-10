@@ -29,7 +29,7 @@ replace (
 	go.opentelemetry.io/otel/sdk => go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/trace => go.opentelemetry.io/otel/trace v1.47.0
 	go.opentelemetry.io/proto/otlp => go.opentelemetry.io/proto/otlp v1.10.0
-	golang.org/x/net => golang.org/x/net v0.60.0
+	golang.org/x/net => golang.org/x/net v0.62.0
 	google.golang.org/grpc => google.golang.org/grpc v1.83.2
 	helm.sh/helm/v3 => github.com/rancher/helm/v3 v3.9.0-rancher1
 	k8s.io/api => k8s.io/api v0.34.2
