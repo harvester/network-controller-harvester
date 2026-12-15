@@ -352,7 +352,7 @@ func TestUpdateSubnet(t *testing.T) {
 					CIDRBlock: "172.20.0.0/24",
 					Gateway:   "172.20.0.1",
 				},
-				Status: kubeovnv1.SubnetStatus{V4UsingIPs: 3},
+				Status: subnetStatusWithUsingIPs(3, 0),
 			},
 			newSubnet: &kubeovnv1.Subnet{
 				ObjectMeta: metav1.ObjectMeta{
@@ -382,7 +382,7 @@ func TestUpdateSubnet(t *testing.T) {
 					Protocol: "Dual",
 					Provider: "vswitch1.default.ovn",
 				},
-				Status: kubeovnv1.SubnetStatus{V4UsingIPs: 1, V6UsingIPs: 1},
+				Status: subnetStatusWithUsingIPs(1, 1),
 			},
 			newSubnet: &kubeovnv1.Subnet{
 				ObjectMeta: metav1.ObjectMeta{
@@ -410,7 +410,7 @@ func TestUpdateSubnet(t *testing.T) {
 					Protocol: "IPv6",
 					Provider: "vswitch1.default.ovn",
 				},
-				Status: kubeovnv1.SubnetStatus{V6UsingIPs: 1},
+				Status: subnetStatusWithUsingIPs(0, 1),
 			},
 			newSubnet: &kubeovnv1.Subnet{
 				ObjectMeta: metav1.ObjectMeta{
@@ -440,7 +440,7 @@ func TestUpdateSubnet(t *testing.T) {
 					CIDRBlock: "172.20.0.0/24",
 					Gateway:   "172.20.0.1",
 				},
-				Status: kubeovnv1.SubnetStatus{V4UsingIPs: 3},
+				Status: subnetStatusWithUsingIPs(3, 0),
 			},
 			newSubnet: &kubeovnv1.Subnet{
 				ObjectMeta: metav1.ObjectMeta{
@@ -470,7 +470,7 @@ func TestUpdateSubnet(t *testing.T) {
 					Protocol: "Dual",
 					Provider: "vswitch1.default.ovn",
 				},
-				Status: kubeovnv1.SubnetStatus{V4UsingIPs: 1, V6UsingIPs: 1},
+				Status: subnetStatusWithUsingIPs(1, 1),
 			},
 			newSubnet: &kubeovnv1.Subnet{
 				ObjectMeta: metav1.ObjectMeta{
@@ -498,7 +498,7 @@ func TestUpdateSubnet(t *testing.T) {
 					Protocol: "IPv6",
 					Provider: "vswitch1.default.ovn",
 				},
-				Status: kubeovnv1.SubnetStatus{V6UsingIPs: 1},
+				Status: subnetStatusWithUsingIPs(0, 1),
 			},
 			newSubnet: &kubeovnv1.Subnet{
 				ObjectMeta: metav1.ObjectMeta{
@@ -668,4 +668,14 @@ func TestUpdateSubnet(t *testing.T) {
 			}
 		})
 	}
+}
+
+// subnetStatusWithUsingIPs builds a SubnetStatus with the given IPv4/IPv6 in-use counts.
+// The counters are kube-ovn internal.BigInt values, which cannot be constructed directly
+// outside the kube-ovn module, so they are derived from the zero value.
+func subnetStatusWithUsingIPs(v4, v6 int) kubeovnv1.SubnetStatus {
+	var status kubeovnv1.SubnetStatus
+	status.V4UsingIPs = status.V4UsingIPs.AddInt(v4)
+	status.V6UsingIPs = status.V6UsingIPs.AddInt(v6)
+	return status
 }

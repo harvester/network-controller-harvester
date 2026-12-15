@@ -35,6 +35,13 @@ const (
 	TUNTAP_MULTI_QUEUE_DEFAULTS TuntapFlag = TUNTAP_MULTI_QUEUE | TUNTAP_NO_PI
 )
 
+// Temporary, until merged into kernel and golang-sys picks them up. See net-next commit:
+// https://git.kernel.org/pub/scm/linux/kernel/git/netdev/net-next.git/commit/?id=b73b8146d7ff68e245525adb944a4c998d423d59
+const (
+	IFLA_HEADROOM = 0x44
+	IFLA_TAILROOM = 0x45
+)
+
 var StringToTuntapModeMap = map[string]TuntapMode{
 	"tun": TUNTAP_MODE_TUN,
 	"tap": TUNTAP_MODE_TAP,
@@ -99,7 +106,7 @@ func (h *Handle) LinkSetARPOff(link Link) error {
 }
 
 func LinkSetARPOff(link Link) error {
-	return pkgHandle.LinkSetARPOff(link)
+	return pkgHandle().LinkSetARPOff(link)
 }
 
 func (h *Handle) LinkSetARPOn(link Link) error {
@@ -118,7 +125,7 @@ func (h *Handle) LinkSetARPOn(link Link) error {
 }
 
 func LinkSetARPOn(link Link) error {
-	return pkgHandle.LinkSetARPOn(link)
+	return pkgHandle().LinkSetARPOn(link)
 }
 
 func (h *Handle) SetPromiscOn(link Link) error {
@@ -139,7 +146,7 @@ func (h *Handle) SetPromiscOn(link Link) error {
 // LinkSetAllmulticastOn enables the reception of all hardware multicast packets for the link device.
 // Equivalent to: `ip link set $link allmulticast on`
 func LinkSetAllmulticastOn(link Link) error {
-	return pkgHandle.LinkSetAllmulticastOn(link)
+	return pkgHandle().LinkSetAllmulticastOn(link)
 }
 
 // LinkSetAllmulticastOn enables the reception of all hardware multicast packets for the link device.
@@ -162,7 +169,7 @@ func (h *Handle) LinkSetAllmulticastOn(link Link) error {
 // LinkSetAllmulticastOff disables the reception of all hardware multicast packets for the link device.
 // Equivalent to: `ip link set $link allmulticast off`
 func LinkSetAllmulticastOff(link Link) error {
-	return pkgHandle.LinkSetAllmulticastOff(link)
+	return pkgHandle().LinkSetAllmulticastOff(link)
 }
 
 // LinkSetAllmulticastOff disables the reception of all hardware multicast packets for the link device.
@@ -184,7 +191,7 @@ func (h *Handle) LinkSetAllmulticastOff(link Link) error {
 // LinkSetMulticastOn enables the reception of multicast packets for the link device.
 // Equivalent to: `ip link set $link multicast on`
 func LinkSetMulticastOn(link Link) error {
-	return pkgHandle.LinkSetMulticastOn(link)
+	return pkgHandle().LinkSetMulticastOn(link)
 }
 
 // LinkSetMulticastOn enables the reception of multicast packets for the link device.
@@ -207,7 +214,7 @@ func (h *Handle) LinkSetMulticastOn(link Link) error {
 // LinkSetAllmulticastOff disables the reception of multicast packets for the link device.
 // Equivalent to: `ip link set $link multicast off`
 func LinkSetMulticastOff(link Link) error {
-	return pkgHandle.LinkSetMulticastOff(link)
+	return pkgHandle().LinkSetMulticastOff(link)
 }
 
 // LinkSetAllmulticastOff disables the reception of multicast packets for the link device.
@@ -227,7 +234,7 @@ func (h *Handle) LinkSetMulticastOff(link Link) error {
 }
 
 func MacvlanMACAddrAdd(link Link, addr net.HardwareAddr) error {
-	return pkgHandle.MacvlanMACAddrAdd(link, addr)
+	return pkgHandle().MacvlanMACAddrAdd(link, addr)
 }
 
 func (h *Handle) MacvlanMACAddrAdd(link Link, addr net.HardwareAddr) error {
@@ -235,7 +242,7 @@ func (h *Handle) MacvlanMACAddrAdd(link Link, addr net.HardwareAddr) error {
 }
 
 func MacvlanMACAddrDel(link Link, addr net.HardwareAddr) error {
-	return pkgHandle.MacvlanMACAddrDel(link, addr)
+	return pkgHandle().MacvlanMACAddrDel(link, addr)
 }
 
 func (h *Handle) MacvlanMACAddrDel(link Link, addr net.HardwareAddr) error {
@@ -243,7 +250,7 @@ func (h *Handle) MacvlanMACAddrDel(link Link, addr net.HardwareAddr) error {
 }
 
 func MacvlanMACAddrFlush(link Link) error {
-	return pkgHandle.MacvlanMACAddrFlush(link)
+	return pkgHandle().MacvlanMACAddrFlush(link)
 }
 
 func (h *Handle) MacvlanMACAddrFlush(link Link) error {
@@ -251,7 +258,7 @@ func (h *Handle) MacvlanMACAddrFlush(link Link) error {
 }
 
 func MacvlanMACAddrSet(link Link, addrs []net.HardwareAddr) error {
-	return pkgHandle.MacvlanMACAddrSet(link, addrs)
+	return pkgHandle().MacvlanMACAddrSet(link, addrs)
 }
 
 func (h *Handle) MacvlanMACAddrSet(link Link, addrs []net.HardwareAddr) error {
@@ -299,7 +306,7 @@ func (h *Handle) macvlanMACAddrChange(link Link, addrs []net.HardwareAddr, mode 
 // Note that passthrough mode cannot be set to and from and will fail.
 // Equivalent to: `ip link set $link type (macvlan|macvtap) mode $mode
 func LinkSetMacvlanMode(link Link, mode MacvlanMode) error {
-	return pkgHandle.LinkSetMacvlanMode(link, mode)
+	return pkgHandle().LinkSetMacvlanMode(link, mode)
 }
 
 // LinkSetMacvlanMode sets the mode of the macvlan or macvtap link device.
@@ -327,7 +334,7 @@ func (h *Handle) LinkSetMacvlanMode(link Link, mode MacvlanMode) error {
 }
 
 func BridgeSetMcastSnoop(link Link, on bool) error {
-	return pkgHandle.BridgeSetMcastSnoop(link, on)
+	return pkgHandle().BridgeSetMcastSnoop(link, on)
 }
 
 func (h *Handle) BridgeSetMcastSnoop(link Link, on bool) error {
@@ -337,7 +344,7 @@ func (h *Handle) BridgeSetMcastSnoop(link Link, on bool) error {
 }
 
 func BridgeSetVlanFiltering(link Link, on bool) error {
-	return pkgHandle.BridgeSetVlanFiltering(link, on)
+	return pkgHandle().BridgeSetVlanFiltering(link, on)
 }
 
 func (h *Handle) BridgeSetVlanFiltering(link Link, on bool) error {
@@ -347,7 +354,7 @@ func (h *Handle) BridgeSetVlanFiltering(link Link, on bool) error {
 }
 
 func BridgeSetVlanDefaultPVID(link Link, pvid uint16) error {
-	return pkgHandle.BridgeSetVlanDefaultPVID(link, pvid)
+	return pkgHandle().BridgeSetVlanDefaultPVID(link, pvid)
 }
 
 func (h *Handle) BridgeSetVlanDefaultPVID(link Link, pvid uint16) error {
@@ -357,7 +364,7 @@ func (h *Handle) BridgeSetVlanDefaultPVID(link Link, pvid uint16) error {
 }
 
 func SetPromiscOn(link Link) error {
-	return pkgHandle.SetPromiscOn(link)
+	return pkgHandle().SetPromiscOn(link)
 }
 
 func (h *Handle) SetPromiscOff(link Link) error {
@@ -375,13 +382,13 @@ func (h *Handle) SetPromiscOff(link Link) error {
 }
 
 func SetPromiscOff(link Link) error {
-	return pkgHandle.SetPromiscOff(link)
+	return pkgHandle().SetPromiscOff(link)
 }
 
 // LinkSetUp enables the link device.
 // Equivalent to: `ip link set $link up`
 func LinkSetUp(link Link) error {
-	return pkgHandle.LinkSetUp(link)
+	return pkgHandle().LinkSetUp(link)
 }
 
 // LinkSetUp enables the link device.
@@ -404,7 +411,7 @@ func (h *Handle) LinkSetUp(link Link) error {
 // LinkSetDown disables link device.
 // Equivalent to: `ip link set $link down`
 func LinkSetDown(link Link) error {
-	return pkgHandle.LinkSetDown(link)
+	return pkgHandle().LinkSetDown(link)
 }
 
 // LinkSetDown disables link device.
@@ -426,7 +433,7 @@ func (h *Handle) LinkSetDown(link Link) error {
 // LinkSetMTU sets the mtu of the link device.
 // Equivalent to: `ip link set $link mtu $mtu`
 func LinkSetMTU(link Link, mtu int) error {
-	return pkgHandle.LinkSetMTU(link, mtu)
+	return pkgHandle().LinkSetMTU(link, mtu)
 }
 
 // LinkSetMTU sets the mtu of the link device.
@@ -453,7 +460,7 @@ func (h *Handle) LinkSetMTU(link Link, mtu int) error {
 // LinkSetName sets the name of the link device.
 // Equivalent to: `ip link set $link name $name`
 func LinkSetName(link Link, name string) error {
-	return pkgHandle.LinkSetName(link, name)
+	return pkgHandle().LinkSetName(link, name)
 }
 
 // LinkSetName sets the name of the link device.
@@ -477,7 +484,7 @@ func (h *Handle) LinkSetName(link Link, name string) error {
 // LinkSetAlias sets the alias of the link device.
 // Equivalent to: `ip link set dev $link alias $name`
 func LinkSetAlias(link Link, name string) error {
-	return pkgHandle.LinkSetAlias(link, name)
+	return pkgHandle().LinkSetAlias(link, name)
 }
 
 // LinkSetAlias sets the alias of the link device.
@@ -501,7 +508,7 @@ func (h *Handle) LinkSetAlias(link Link, name string) error {
 // LinkAddAltName adds a new alternative name for the link device.
 // Equivalent to: `ip link property add $link altname $name`
 func LinkAddAltName(link Link, name string) error {
-	return pkgHandle.LinkAddAltName(link, name)
+	return pkgHandle().LinkAddAltName(link, name)
 }
 
 // LinkAddAltName adds a new alternative name for the link device.
@@ -527,7 +534,7 @@ func (h *Handle) LinkAddAltName(link Link, name string) error {
 // LinkDelAltName delete an alternative name for the link device.
 // Equivalent to: `ip link property del $link altname $name`
 func LinkDelAltName(link Link, name string) error {
-	return pkgHandle.LinkDelAltName(link, name)
+	return pkgHandle().LinkDelAltName(link, name)
 }
 
 // LinkDelAltName delete an alternative name for the link device.
@@ -553,7 +560,7 @@ func (h *Handle) LinkDelAltName(link Link, name string) error {
 // LinkSetHardwareAddr sets the hardware address of the link device.
 // Equivalent to: `ip link set $link address $hwaddr`
 func LinkSetHardwareAddr(link Link, hwaddr net.HardwareAddr) error {
-	return pkgHandle.LinkSetHardwareAddr(link, hwaddr)
+	return pkgHandle().LinkSetHardwareAddr(link, hwaddr)
 }
 
 // LinkSetHardwareAddr sets the hardware address of the link device.
@@ -577,7 +584,7 @@ func (h *Handle) LinkSetHardwareAddr(link Link, hwaddr net.HardwareAddr) error {
 // LinkSetVfHardwareAddr sets the hardware address of a vf for the link.
 // Equivalent to: `ip link set $link vf $vf mac $hwaddr`
 func LinkSetVfHardwareAddr(link Link, vf int, hwaddr net.HardwareAddr) error {
-	return pkgHandle.LinkSetVfHardwareAddr(link, vf, hwaddr)
+	return pkgHandle().LinkSetVfHardwareAddr(link, vf, hwaddr)
 }
 
 // LinkSetVfHardwareAddr sets the hardware address of a vf for the link.
@@ -607,7 +614,7 @@ func (h *Handle) LinkSetVfHardwareAddr(link Link, vf int, hwaddr net.HardwareAdd
 // LinkSetVfVlan sets the vlan of a vf for the link.
 // Equivalent to: `ip link set $link vf $vf vlan $vlan`
 func LinkSetVfVlan(link Link, vf, vlan int) error {
-	return pkgHandle.LinkSetVfVlan(link, vf, vlan)
+	return pkgHandle().LinkSetVfVlan(link, vf, vlan)
 }
 
 // LinkSetVfVlan sets the vlan of a vf for the link.
@@ -637,7 +644,7 @@ func (h *Handle) LinkSetVfVlan(link Link, vf, vlan int) error {
 // LinkSetVfVlanQos sets the vlan and qos priority of a vf for the link.
 // Equivalent to: `ip link set $link vf $vf vlan $vlan qos $qos`
 func LinkSetVfVlanQos(link Link, vf, vlan, qos int) error {
-	return pkgHandle.LinkSetVfVlanQos(link, vf, vlan, qos)
+	return pkgHandle().LinkSetVfVlanQos(link, vf, vlan, qos)
 }
 
 // LinkSetVfVlanQos sets the vlan and qos priority of a vf for the link.
@@ -668,7 +675,7 @@ func (h *Handle) LinkSetVfVlanQos(link Link, vf, vlan, qos int) error {
 // LinkSetVfVlanQosProto sets the vlan, qos and protocol of a vf for the link.
 // Equivalent to: `ip link set $link vf $vf vlan $vlan qos $qos proto $proto`
 func LinkSetVfVlanQosProto(link Link, vf, vlan, qos, proto int) error {
-	return pkgHandle.LinkSetVfVlanQosProto(link, vf, vlan, qos, proto)
+	return pkgHandle().LinkSetVfVlanQosProto(link, vf, vlan, qos, proto)
 }
 
 // LinkSetVfVlanQosProto sets the vlan, qos and protocol of a vf for the link.
@@ -692,7 +699,7 @@ func (h *Handle) LinkSetVfVlanQosProto(link Link, vf, vlan, qos, proto int) erro
 			Vlan: uint32(vlan),
 			Qos:  uint32(qos),
 		},
-		VlanProto: (uint16(proto)>>8)&0xFF | (uint16(proto)&0xFF)<<8,
+		VlanProto: nl.Swap16(uint16(proto)),
 	}
 
 	vfVlanList.AddRtAttr(nl.IFLA_VF_VLAN_INFO, vfmsg.Serialize())
@@ -705,7 +712,7 @@ func (h *Handle) LinkSetVfVlanQosProto(link Link, vf, vlan, qos, proto int) erro
 // LinkSetVfTxRate sets the tx rate of a vf for the link.
 // Equivalent to: `ip link set $link vf $vf rate $rate`
 func LinkSetVfTxRate(link Link, vf, rate int) error {
-	return pkgHandle.LinkSetVfTxRate(link, vf, rate)
+	return pkgHandle().LinkSetVfTxRate(link, vf, rate)
 }
 
 // LinkSetVfTxRate sets the tx rate of a vf for the link.
@@ -735,7 +742,7 @@ func (h *Handle) LinkSetVfTxRate(link Link, vf, rate int) error {
 // LinkSetVfRate sets the min and max tx rate of a vf for the link.
 // Equivalent to: `ip link set $link vf $vf min_tx_rate $min_rate max_tx_rate $max_rate`
 func LinkSetVfRate(link Link, vf, minRate, maxRate int) error {
-	return pkgHandle.LinkSetVfRate(link, vf, minRate, maxRate)
+	return pkgHandle().LinkSetVfRate(link, vf, minRate, maxRate)
 }
 
 // LinkSetVfRate sets the min and max tx rate of a vf for the link.
@@ -766,7 +773,7 @@ func (h *Handle) LinkSetVfRate(link Link, vf, minRate, maxRate int) error {
 // LinkSetVfState enables/disables virtual link state on a vf.
 // Equivalent to: `ip link set $link vf $vf state $state`
 func LinkSetVfState(link Link, vf int, state uint32) error {
-	return pkgHandle.LinkSetVfState(link, vf, state)
+	return pkgHandle().LinkSetVfState(link, vf, state)
 }
 
 // LinkSetVfState enables/disables virtual link state on a vf.
@@ -796,7 +803,7 @@ func (h *Handle) LinkSetVfState(link Link, vf int, state uint32) error {
 // LinkSetVfSpoofchk enables/disables spoof check on a vf for the link.
 // Equivalent to: `ip link set $link vf $vf spoofchk $check`
 func LinkSetVfSpoofchk(link Link, vf int, check bool) error {
-	return pkgHandle.LinkSetVfSpoofchk(link, vf, check)
+	return pkgHandle().LinkSetVfSpoofchk(link, vf, check)
 }
 
 // LinkSetVfSpoofchk enables/disables spoof check on a vf for the link.
@@ -830,7 +837,7 @@ func (h *Handle) LinkSetVfSpoofchk(link Link, vf int, check bool) error {
 // LinkSetVfTrust enables/disables trust state on a vf for the link.
 // Equivalent to: `ip link set $link vf $vf trust $state`
 func LinkSetVfTrust(link Link, vf int, state bool) error {
-	return pkgHandle.LinkSetVfTrust(link, vf, state)
+	return pkgHandle().LinkSetVfTrust(link, vf, state)
 }
 
 // LinkSetVfTrust enables/disables trust state on a vf for the link.
@@ -864,13 +871,13 @@ func (h *Handle) LinkSetVfTrust(link Link, vf int, state bool) error {
 // LinkSetVfNodeGUID sets the node GUID of a vf for the link.
 // Equivalent to: `ip link set dev $link vf $vf node_guid $nodeguid`
 func LinkSetVfNodeGUID(link Link, vf int, nodeguid net.HardwareAddr) error {
-	return pkgHandle.LinkSetVfGUID(link, vf, nodeguid, nl.IFLA_VF_IB_NODE_GUID)
+	return pkgHandle().LinkSetVfGUID(link, vf, nodeguid, nl.IFLA_VF_IB_NODE_GUID)
 }
 
 // LinkSetVfPortGUID sets the port GUID of a vf for the link.
 // Equivalent to: `ip link set dev $link vf $vf port_guid $portguid`
 func LinkSetVfPortGUID(link Link, vf int, portguid net.HardwareAddr) error {
-	return pkgHandle.LinkSetVfGUID(link, vf, portguid, nl.IFLA_VF_IB_PORT_GUID)
+	return pkgHandle().LinkSetVfGUID(link, vf, portguid, nl.IFLA_VF_IB_PORT_GUID)
 }
 
 // LinkSetVfGUID sets the node or port GUID of a vf for the link.
@@ -908,7 +915,7 @@ func (h *Handle) LinkSetVfGUID(link Link, vf int, vfGuid net.HardwareAddr, guidT
 // LinkSetMaster sets the master of the link device.
 // Equivalent to: `ip link set $link master $master`
 func LinkSetMaster(link Link, master Link) error {
-	return pkgHandle.LinkSetMaster(link, master)
+	return pkgHandle().LinkSetMaster(link, master)
 }
 
 // LinkSetMaster sets the master of the link device.
@@ -929,7 +936,7 @@ func (h *Handle) LinkSetMaster(link Link, master Link) error {
 // LinkSetNoMaster removes the master of the link device.
 // Equivalent to: `ip link set $link nomaster`
 func LinkSetNoMaster(link Link) error {
-	return pkgHandle.LinkSetNoMaster(link)
+	return pkgHandle().LinkSetNoMaster(link)
 }
 
 // LinkSetNoMaster removes the master of the link device.
@@ -941,7 +948,7 @@ func (h *Handle) LinkSetNoMaster(link Link) error {
 // LinkSetMasterByIndex sets the master of the link device.
 // Equivalent to: `ip link set $link master $master`
 func LinkSetMasterByIndex(link Link, masterIndex int) error {
-	return pkgHandle.LinkSetMasterByIndex(link, masterIndex)
+	return pkgHandle().LinkSetMasterByIndex(link, masterIndex)
 }
 
 // LinkSetMasterByIndex sets the master of the link device.
@@ -969,7 +976,7 @@ func (h *Handle) LinkSetMasterByIndex(link Link, masterIndex int) error {
 // pid must be a pid of a running process.
 // Equivalent to: `ip link set $link netns $pid`
 func LinkSetNsPid(link Link, nspid int) error {
-	return pkgHandle.LinkSetNsPid(link, nspid)
+	return pkgHandle().LinkSetNsPid(link, nspid)
 }
 
 // LinkSetNsPid puts the device into a new network namespace. The
@@ -998,7 +1005,7 @@ func (h *Handle) LinkSetNsPid(link Link, nspid int) error {
 // fd must be an open file descriptor to a network namespace.
 // Similar to: `ip link set $link netns $ns`
 func LinkSetNsFd(link Link, fd int) error {
-	return pkgHandle.LinkSetNsFd(link, fd)
+	return pkgHandle().LinkSetNsFd(link, fd)
 }
 
 // LinkSetNsFd puts the device into a new network namespace. The
@@ -1026,15 +1033,25 @@ func (h *Handle) LinkSetNsFd(link Link, fd int) error {
 // LinkSetXdpFd adds a bpf function to the driver. The fd must be a bpf
 // program loaded with bpf(type=BPF_PROG_TYPE_XDP)
 func LinkSetXdpFd(link Link, fd int) error {
-	return LinkSetXdpFdWithFlags(link, fd, 0)
+	return pkgHandle().LinkSetXdpFdWithFlags(link, fd, 0)
+}
+
+func (h *Handle) LinkSetXdpFd(link Link, fd int) error {
+	return h.LinkSetXdpFdWithFlags(link, fd, 0)
 }
 
 // LinkSetXdpFdWithFlags adds a bpf function to the driver with the given
 // options. The fd must be a bpf program loaded with bpf(type=BPF_PROG_TYPE_XDP)
 func LinkSetXdpFdWithFlags(link Link, fd, flags int) error {
+	return pkgHandle().LinkSetXdpFdWithFlags(link, fd, flags)
+}
+
+// LinkSetXdpFdWithFlags adds a bpf function to the driver with the given
+// options. The fd must be a bpf program loaded with bpf(type=BPF_PROG_TYPE_XDP)
+func (h *Handle) LinkSetXdpFdWithFlags(link Link, fd, flags int) error {
 	base := link.Attrs()
-	ensureIndex(base)
-	req := nl.NewNetlinkRequest(unix.RTM_SETLINK, unix.NLM_F_ACK)
+	h.ensureIndex(base)
+	req := h.newNetlinkRequest(unix.RTM_SETLINK, unix.NLM_F_ACK)
 
 	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
 	msg.Index = int32(base.Index)
@@ -1049,7 +1066,7 @@ func LinkSetXdpFdWithFlags(link Link, fd, flags int) error {
 // LinkSetGSOMaxSegs sets the GSO maximum segment count of the link device.
 // Equivalent to: `ip link set $link gso_max_segs $maxSegs`
 func LinkSetGSOMaxSegs(link Link, maxSegs int) error {
-	return pkgHandle.LinkSetGSOMaxSegs(link, maxSegs)
+	return pkgHandle().LinkSetGSOMaxSegs(link, maxSegs)
 }
 
 // LinkSetGSOMaxSegs sets the GSO maximum segment count of the link device.
@@ -1076,7 +1093,7 @@ func (h *Handle) LinkSetGSOMaxSegs(link Link, maxSize int) error {
 // LinkSetGSOMaxSize sets the IPv6 GSO maximum size of the link device.
 // Equivalent to: `ip link set $link gso_max_size $maxSize`
 func LinkSetGSOMaxSize(link Link, maxSize int) error {
-	return pkgHandle.LinkSetGSOMaxSize(link, maxSize)
+	return pkgHandle().LinkSetGSOMaxSize(link, maxSize)
 }
 
 // LinkSetGSOMaxSize sets the IPv6 GSO maximum size of the link device.
@@ -1103,7 +1120,7 @@ func (h *Handle) LinkSetGSOMaxSize(link Link, maxSize int) error {
 // LinkSetGROMaxSize sets the IPv6 GRO maximum size of the link device.
 // Equivalent to: `ip link set $link gro_max_size $maxSize`
 func LinkSetGROMaxSize(link Link, maxSize int) error {
-	return pkgHandle.LinkSetGROMaxSize(link, maxSize)
+	return pkgHandle().LinkSetGROMaxSize(link, maxSize)
 }
 
 // LinkSetGROMaxSize sets the IPv6 GRO maximum size of the link device.
@@ -1130,7 +1147,7 @@ func (h *Handle) LinkSetGROMaxSize(link Link, maxSize int) error {
 // LinkSetGSOIPv4MaxSize sets the IPv4 GSO maximum size of the link device.
 // Equivalent to: `ip link set $link gso_ipv4_max_size $maxSize`
 func LinkSetGSOIPv4MaxSize(link Link, maxSize int) error {
-	return pkgHandle.LinkSetGSOIPv4MaxSize(link, maxSize)
+	return pkgHandle().LinkSetGSOIPv4MaxSize(link, maxSize)
 }
 
 // LinkSetGSOIPv4MaxSize sets the IPv4 GSO maximum size of the link device.
@@ -1157,7 +1174,7 @@ func (h *Handle) LinkSetGSOIPv4MaxSize(link Link, maxSize int) error {
 // LinkSetGROIPv4MaxSize sets the IPv4 GRO maximum size of the link device.
 // Equivalent to: `ip link set $link gro_ipv4_max_size $maxSize`
 func LinkSetGROIPv4MaxSize(link Link, maxSize int) error {
-	return pkgHandle.LinkSetGROIPv4MaxSize(link, maxSize)
+	return pkgHandle().LinkSetGROIPv4MaxSize(link, maxSize)
 }
 
 // LinkSetGROIPv4MaxSize sets the IPv4 GRO maximum size of the link device.
@@ -1176,6 +1193,83 @@ func (h *Handle) LinkSetGROIPv4MaxSize(link Link, maxSize int) error {
 
 	data := nl.NewRtAttr(unix.IFLA_GRO_IPV4_MAX_SIZE, b)
 	req.AddData(data)
+
+	_, err := req.Execute(unix.NETLINK_ROUTE, 0)
+	return err
+}
+
+// LinkSetVXLANGroup sets the group address of a VXLAN link device.
+// Equivalent to: `ip link set $link type vxlan { remote | group } $group`
+// Note: netlink does not support changing the group address family. If attempted, this will return an EOPNOTSUPP error.
+func LinkSetVXLANGroup(link *Vxlan, group net.IP) error {
+	return pkgHandle().LinkSetVXLANGroup(link, group)
+}
+
+// LinkSetVXLANGroup sets the group address of a VXLAN link device.
+// Equivalent to: `ip link set $link type vxlan { remote | group } $group [ dev $dev ]`
+// Note: netlink does not support changing the group address family. If attempted, this will return an EOPNOTSUPP error.
+func (h *Handle) LinkSetVXLANGroup(link *Vxlan, group net.IP) error {
+	if link.VtepDevIndex == 0 {
+		return fmt.Errorf("VTEP device index must be set to change or set the group address")
+	}
+
+	base := link.Attrs()
+	h.ensureIndex(base)
+	// RTM_SETLINK does not currently support changing the group address
+	req := h.newNetlinkRequest(unix.RTM_NEWLINK, unix.NLM_F_ACK)
+
+	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
+	msg.Index = int32(base.Index)
+	req.AddData(msg)
+
+	linkInfo := nl.NewRtAttr(unix.IFLA_LINKINFO, nil)
+	linkInfo.AddRtAttr(nl.IFLA_INFO_KIND, nl.NonZeroTerminated(link.Type()))
+
+	data := linkInfo.AddRtAttr(nl.IFLA_INFO_DATA, nil)
+
+	if v4Group := group.To4(); v4Group != nil {
+		data.AddRtAttr(nl.IFLA_VXLAN_GROUP, []byte(v4Group))
+	} else if v6group := group.To16(); v6group != nil {
+		data.AddRtAttr(nl.IFLA_VXLAN_GROUP6, []byte(v6group))
+	} else {
+		return fmt.Errorf("invalid group address %q", group.String())
+	}
+
+	req.AddData(linkInfo)
+
+	_, err := req.Execute(unix.NETLINK_ROUTE, 0)
+	return err
+}
+
+// LinkSetVXLANVtepDevIndex sets the VTEP device index of a VXLAN link device.
+// Equivalent to: `ip link set $link type [ dev $dev ]`
+func LinkSetVXLANVtepDevIndex(link *Vxlan, ifIndex int) error {
+	return pkgHandle().LinkSetVXLANVtepDevIndex(link, ifIndex)
+}
+
+// LinkSetVXLANVtepDevIndex sets the VTEP device index of a VXLAN link device.
+// Equivalent to: `ip link set $link type [ dev $dev ]`
+func (h *Handle) LinkSetVXLANVtepDevIndex(link *Vxlan, ifIndex int) error {
+	if link.Group != nil && ifIndex == 0 {
+		return fmt.Errorf("VTEP device index must be set when group address is set")
+	}
+
+	base := link.Attrs()
+	h.ensureIndex(base)
+	// RTM_SETLINK does not currently support changing the the VTEP device index
+	req := h.newNetlinkRequest(unix.RTM_NEWLINK, unix.NLM_F_ACK)
+
+	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
+	msg.Index = int32(base.Index)
+	req.AddData(msg)
+
+	linkInfo := nl.NewRtAttr(unix.IFLA_LINKINFO, nil)
+	linkInfo.AddRtAttr(nl.IFLA_INFO_KIND, nl.NonZeroTerminated(link.Type()))
+
+	data := linkInfo.AddRtAttr(nl.IFLA_INFO_DATA, nil)
+	data.AddRtAttr(nl.IFLA_VXLAN_LINK, nl.Uint32Attr(uint32(ifIndex)))
+
+	req.AddData(linkInfo)
 
 	_, err := req.Execute(unix.NETLINK_ROUTE, 0)
 	return err
@@ -1246,6 +1340,9 @@ func addVxlanAttrs(vxlan *Vxlan, linkInfo *nl.RtAttr) {
 	}
 	if vxlan.FlowBased {
 		data.AddRtAttr(nl.IFLA_VXLAN_FLOWBASED, boolAttr(vxlan.FlowBased))
+	}
+	if vxlan.VniFilter {
+		data.AddRtAttr(nl.IFLA_VXLAN_VNIFILTER, boolAttr(vxlan.VniFilter))
 	}
 	if vxlan.NoAge {
 		data.AddRtAttr(nl.IFLA_VXLAN_AGEING, nl.Uint32Attr(0))
@@ -1371,7 +1468,7 @@ func cleanupFds(fds []*os.File) {
 // are taken from the parameters in the link object.
 // Equivalent to: `ip link add $link`
 func LinkAdd(link Link) error {
-	return pkgHandle.LinkAdd(link)
+	return pkgHandle().LinkAdd(link)
 }
 
 // LinkAdd adds a new link device. The type and features of the device
@@ -1382,7 +1479,7 @@ func (h *Handle) LinkAdd(link Link) error {
 }
 
 func LinkModify(link Link) error {
-	return pkgHandle.LinkModify(link)
+	return pkgHandle().LinkModify(link)
 }
 
 func (h *Handle) LinkModify(link Link) error {
@@ -1406,47 +1503,48 @@ func (h *Handle) linkModify(link Link, flags int) error {
 		}
 
 		queues := tuntap.Queues
-
-		var fds []*os.File
-		var req ifReq
-		copy(req.Name[:15], base.Name)
-
-		req.Flags = uint16(tuntap.Flags)
+		flags := uint16(tuntap.Flags)
 
 		if queues == 0 { //Legacy compatibility
 			queues = 1
 			if tuntap.Flags == 0 {
-				req.Flags = uint16(TUNTAP_DEFAULTS)
+				flags = uint16(TUNTAP_DEFAULTS)
 			}
 		} else {
 			// For best peformance set Flags to TUNTAP_MULTI_QUEUE_DEFAULTS | TUNTAP_VNET_HDR
 			// when a) KVM has support for this ABI and
 			//      b) the value of the flag is queryable using the TUNGETIFF ioctl
 			if tuntap.Flags == 0 {
-				req.Flags = uint16(TUNTAP_MULTI_QUEUE_DEFAULTS)
+				flags = uint16(TUNTAP_MULTI_QUEUE_DEFAULTS)
 			}
 		}
+		flags |= uint16(tuntap.Mode)
 
-		req.Flags |= uint16(tuntap.Mode)
+		req, err := unix.NewIfreq(base.Name)
+		if err != nil {
+			return fmt.Errorf("tuntap name %q is invalid: %w", base.Name, err)
+		}
+		req.SetUint16(flags)
+
+		var fds []*os.File
 		const TUN = "/dev/net/tun"
 		for i := 0; i < queues; i++ {
-			localReq := req
+			iterReq := *req
 			fd, err := unix.Open(TUN, os.O_RDWR|syscall.O_CLOEXEC, 0)
 			if err != nil {
 				cleanupFds(fds)
 				return err
 			}
 
-			_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), uintptr(unix.TUNSETIFF), uintptr(unsafe.Pointer(&localReq)))
-			if errno != 0 {
+			if err := unix.IoctlIfreq(fd, unix.TUNSETIFF, &iterReq); err != nil {
 				// close the new fd
 				unix.Close(fd)
 				// and the already opened ones
 				cleanupFds(fds)
-				return fmt.Errorf("Tuntap IOCTL TUNSETIFF failed [%d], errno %v", i, errno)
+				return fmt.Errorf("Tuntap IOCTL TUNSETIFF failed [%d]: %w", i, err)
 			}
 
-			_, _, errno = syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), syscall.TUNSETOWNER, uintptr(tuntap.Owner))
+			_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), syscall.TUNSETOWNER, uintptr(tuntap.Owner))
 			if errno != 0 {
 				cleanupFds(fds)
 				return fmt.Errorf("Tuntap IOCTL TUNSETOWNER failed [%d], errno %v", i, errno)
@@ -1487,14 +1585,14 @@ func (h *Handle) linkModify(link Link, flags int) error {
 			fds = append(fds, file)
 
 			// 1) we only care for the name of the first tap in the multi queue set
-			// 2) if the original name was empty, the localReq has now the actual name
+			// 2) if the original name was empty, iterReq has now the actual name
 			//
 			// In addition:
 			// This ensures that the link name is always identical to what the kernel returns.
 			// Not only in case of an empty name, but also when using name templates.
 			// e.g. when the provided name is "tap%d", the kernel replaces %d with the next available number.
 			if i == 0 {
-				link.Attrs().Name = strings.Trim(string(localReq.Name[:]), "\x00")
+				link.Attrs().Name = strings.Trim(iterReq.Name(), "\x00")
 			}
 
 		}
@@ -1862,7 +1960,7 @@ func (h *Handle) linkModify(link Link, flags int) error {
 // the link object for it to be deleted. The other values are ignored.
 // Equivalent to: `ip link del $link`
 func LinkDel(link Link) error {
-	return pkgHandle.LinkDel(link)
+	return pkgHandle().LinkDel(link)
 }
 
 // LinkDel deletes link device. Either Index or Name must be set in
@@ -1924,7 +2022,7 @@ func (h *Handle) linkByAliasDump(alias string) (Link, error) {
 // filtering a dump of all link names. In this case, if the returned error is
 // [ErrDumpInterrupted] the result may be missing or outdated.
 func LinkByName(name string) (Link, error) {
-	return pkgHandle.LinkByName(name)
+	return pkgHandle().LinkByName(name)
 }
 
 // LinkByName finds a link by name and returns a pointer to the object.
@@ -1933,7 +2031,7 @@ func LinkByName(name string) (Link, error) {
 // filtering a dump of all link names. In this case, if the returned error is
 // [ErrDumpInterrupted] the result may be missing or outdated.
 func (h *Handle) LinkByName(name string) (Link, error) {
-	if h.lookupByDump {
+	if h.lookupByDump.Load() {
 		return h.linkByNameDump(name)
 	}
 
@@ -1942,8 +2040,9 @@ func (h *Handle) LinkByName(name string) (Link, error) {
 	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
 	req.AddData(msg)
 
-	attr := nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF))
-	req.AddData(attr)
+	if !h.options.DisableVFInfoCollection {
+		req.AddData(nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF)))
+	}
 
 	nameData := nl.NewRtAttr(unix.IFLA_IFNAME, nl.ZeroTerminated(name))
 	if len(name) > 15 {
@@ -1955,7 +2054,7 @@ func (h *Handle) LinkByName(name string) (Link, error) {
 	if err == unix.EINVAL {
 		// older kernels don't support looking up via IFLA_IFNAME
 		// so fall back to dumping all links
-		h.lookupByDump = true
+		h.lookupByDump.Store(true)
 		return h.linkByNameDump(name)
 	}
 
@@ -1969,7 +2068,7 @@ func (h *Handle) LinkByName(name string) (Link, error) {
 // filtering a dump of all link names. In this case, if the returned error is
 // [ErrDumpInterrupted] the result may be missing or outdated.
 func LinkByAlias(alias string) (Link, error) {
-	return pkgHandle.LinkByAlias(alias)
+	return pkgHandle().LinkByAlias(alias)
 }
 
 // LinkByAlias finds a link by its alias and returns a pointer to the object.
@@ -1979,7 +2078,7 @@ func LinkByAlias(alias string) (Link, error) {
 // filtering a dump of all link names. In this case, if the returned error is
 // [ErrDumpInterrupted] the result may be missing or outdated.
 func (h *Handle) LinkByAlias(alias string) (Link, error) {
-	if h.lookupByDump {
+	if h.lookupByDump.Load() {
 		return h.linkByAliasDump(alias)
 	}
 
@@ -1988,8 +2087,9 @@ func (h *Handle) LinkByAlias(alias string) (Link, error) {
 	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
 	req.AddData(msg)
 
-	attr := nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF))
-	req.AddData(attr)
+	if !h.options.DisableVFInfoCollection {
+		req.AddData(nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF)))
+	}
 
 	nameData := nl.NewRtAttr(unix.IFLA_IFALIAS, nl.ZeroTerminated(alias))
 	req.AddData(nameData)
@@ -1998,7 +2098,7 @@ func (h *Handle) LinkByAlias(alias string) (Link, error) {
 	if err == unix.EINVAL {
 		// older kernels don't support looking up via IFLA_IFALIAS
 		// so fall back to dumping all links
-		h.lookupByDump = true
+		h.lookupByDump.Store(true)
 		return h.linkByAliasDump(alias)
 	}
 
@@ -2007,7 +2107,7 @@ func (h *Handle) LinkByAlias(alias string) (Link, error) {
 
 // LinkByIndex finds a link by index and returns a pointer to the object.
 func LinkByIndex(index int) (Link, error) {
-	return pkgHandle.LinkByIndex(index)
+	return pkgHandle().LinkByIndex(index)
 }
 
 // LinkByIndex finds a link by index and returns a pointer to the object.
@@ -2017,8 +2117,10 @@ func (h *Handle) LinkByIndex(index int) (Link, error) {
 	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
 	msg.Index = int32(index)
 	req.AddData(msg)
-	attr := nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF))
-	req.AddData(attr)
+
+	if !h.options.DisableVFInfoCollection {
+		req.AddData(nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF)))
+	}
 
 	return execGetLink(req)
 }
@@ -2095,6 +2197,8 @@ func LinkDeserialize(hdr *unix.NlMsghdr, m []byte) (Link, error) {
 						link = &Ifb{}
 					case "bridge":
 						link = &Bridge{}
+					case "openvswitch":
+						link = &OpenvSwitch{}
 					case "vlan":
 						link = &Vlan{}
 					case "netkit":
@@ -2215,6 +2319,8 @@ func LinkDeserialize(hdr *unix.NlMsghdr, m []byte) (Link, error) {
 						linkSlave = &BondSlave{}
 					case "vrf":
 						linkSlave = &VrfSlave{}
+					case "openvswitch":
+						linkSlave = &OpenvSwitchSlave{}
 					}
 
 				case nl.IFLA_INFO_SLAVE_DATA:
@@ -2343,6 +2449,10 @@ func LinkDeserialize(hdr *unix.NlMsghdr, m []byte) (Link, error) {
 			base.ParentDev = string(attr.Value[:len(attr.Value)-1])
 		case unix.IFLA_PARENT_DEV_BUS_NAME:
 			base.ParentDevBus = string(attr.Value[:len(attr.Value)-1])
+		case IFLA_HEADROOM:
+			base.Headroom = native.Uint16(attr.Value[0:2])
+		case IFLA_TAILROOM:
+			base.Tailroom = native.Uint16(attr.Value[0:2])
 		}
 	}
 
@@ -2413,7 +2523,7 @@ func readSysPropAsInt64(ifname, prop string) (int64, error) {
 // LinkList gets a list of link devices.
 // Equivalent to: `ip link show`
 func LinkList() ([]Link, error) {
-	return pkgHandle.LinkList()
+	return pkgHandle().LinkList()
 }
 
 // LinkList gets a list of link devices.
@@ -2428,8 +2538,10 @@ func (h *Handle) LinkList() ([]Link, error) {
 
 	msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
 	req.AddData(msg)
-	attr := nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF))
-	req.AddData(attr)
+
+	if !h.options.DisableVFInfoCollection {
+		req.AddData(nl.NewRtAttr(unix.IFLA_EXT_MASK, nl.Uint32Attr(nl.RTEXT_FILTER_VF)))
+	}
 
 	msgs, executeErr := req.Execute(unix.NETLINK_ROUTE, unix.RTM_NEWLINK)
 	if executeErr != nil && !errors.Is(executeErr, ErrDumpInterrupted) {
@@ -2518,7 +2630,7 @@ func linkSubscribeAt(newNs, curNs netns.NsHandle, ch chan<- LinkUpdate, done <-c
 		}()
 	}
 	if listExisting {
-		req := pkgHandle.newNetlinkRequest(unix.RTM_GETLINK,
+		req := pkgHandle().newNetlinkRequest(unix.RTM_GETLINK,
 			unix.NLM_F_DUMP)
 		msg := nl.NewIfInfomsg(unix.AF_UNSPEC)
 		req.AddData(msg)
@@ -2579,7 +2691,7 @@ func linkSubscribeAt(newNs, curNs netns.NsHandle, ch chan<- LinkUpdate, done <-c
 }
 
 func LinkSetHairpin(link Link, mode bool) error {
-	return pkgHandle.LinkSetHairpin(link, mode)
+	return pkgHandle().LinkSetHairpin(link, mode)
 }
 
 func (h *Handle) LinkSetHairpin(link Link, mode bool) error {
@@ -2587,7 +2699,7 @@ func (h *Handle) LinkSetHairpin(link Link, mode bool) error {
 }
 
 func LinkSetGuard(link Link, mode bool) error {
-	return pkgHandle.LinkSetGuard(link, mode)
+	return pkgHandle().LinkSetGuard(link, mode)
 }
 
 func (h *Handle) LinkSetGuard(link Link, mode bool) error {
@@ -2596,7 +2708,7 @@ func (h *Handle) LinkSetGuard(link Link, mode bool) error {
 
 // LinkSetBRSlaveGroupFwdMask set the group_fwd_mask of a bridge slave interface
 func LinkSetBRSlaveGroupFwdMask(link Link, mask uint16) error {
-	return pkgHandle.LinkSetBRSlaveGroupFwdMask(link, mask)
+	return pkgHandle().LinkSetBRSlaveGroupFwdMask(link, mask)
 }
 
 // LinkSetBRSlaveGroupFwdMask set the group_fwd_mask of a bridge slave interface
@@ -2605,7 +2717,7 @@ func (h *Handle) LinkSetBRSlaveGroupFwdMask(link Link, mask uint16) error {
 }
 
 func LinkSetFastLeave(link Link, mode bool) error {
-	return pkgHandle.LinkSetFastLeave(link, mode)
+	return pkgHandle().LinkSetFastLeave(link, mode)
 }
 
 func (h *Handle) LinkSetFastLeave(link Link, mode bool) error {
@@ -2613,7 +2725,7 @@ func (h *Handle) LinkSetFastLeave(link Link, mode bool) error {
 }
 
 func LinkSetLearning(link Link, mode bool) error {
-	return pkgHandle.LinkSetLearning(link, mode)
+	return pkgHandle().LinkSetLearning(link, mode)
 }
 
 func (h *Handle) LinkSetLearning(link Link, mode bool) error {
@@ -2621,7 +2733,7 @@ func (h *Handle) LinkSetLearning(link Link, mode bool) error {
 }
 
 func LinkSetVlanTunnel(link Link, mode bool) error {
-	return pkgHandle.LinkSetVlanTunnel(link, mode)
+	return pkgHandle().LinkSetVlanTunnel(link, mode)
 }
 
 func (h *Handle) LinkSetVlanTunnel(link Link, mode bool) error {
@@ -2629,7 +2741,7 @@ func (h *Handle) LinkSetVlanTunnel(link Link, mode bool) error {
 }
 
 func LinkSetRootBlock(link Link, mode bool) error {
-	return pkgHandle.LinkSetRootBlock(link, mode)
+	return pkgHandle().LinkSetRootBlock(link, mode)
 }
 
 func (h *Handle) LinkSetRootBlock(link Link, mode bool) error {
@@ -2637,7 +2749,7 @@ func (h *Handle) LinkSetRootBlock(link Link, mode bool) error {
 }
 
 func LinkSetFlood(link Link, mode bool) error {
-	return pkgHandle.LinkSetFlood(link, mode)
+	return pkgHandle().LinkSetFlood(link, mode)
 }
 
 func (h *Handle) LinkSetFlood(link Link, mode bool) error {
@@ -2645,7 +2757,7 @@ func (h *Handle) LinkSetFlood(link Link, mode bool) error {
 }
 
 func LinkSetIsolated(link Link, mode bool) error {
-	return pkgHandle.LinkSetIsolated(link, mode)
+	return pkgHandle().LinkSetIsolated(link, mode)
 }
 
 func (h *Handle) LinkSetIsolated(link Link, mode bool) error {
@@ -2653,7 +2765,7 @@ func (h *Handle) LinkSetIsolated(link Link, mode bool) error {
 }
 
 func LinkSetBrProxyArp(link Link, mode bool) error {
-	return pkgHandle.LinkSetBrProxyArp(link, mode)
+	return pkgHandle().LinkSetBrProxyArp(link, mode)
 }
 
 func (h *Handle) LinkSetBrProxyArp(link Link, mode bool) error {
@@ -2661,7 +2773,7 @@ func (h *Handle) LinkSetBrProxyArp(link Link, mode bool) error {
 }
 
 func LinkSetBrProxyArpWiFi(link Link, mode bool) error {
-	return pkgHandle.LinkSetBrProxyArpWiFi(link, mode)
+	return pkgHandle().LinkSetBrProxyArpWiFi(link, mode)
 }
 
 func (h *Handle) LinkSetBrProxyArpWiFi(link Link, mode bool) error {
@@ -2669,7 +2781,7 @@ func (h *Handle) LinkSetBrProxyArpWiFi(link Link, mode bool) error {
 }
 
 func LinkSetBrNeighSuppress(link Link, mode bool) error {
-	return pkgHandle.LinkSetBrNeighSuppress(link, mode)
+	return pkgHandle().LinkSetBrNeighSuppress(link, mode)
 }
 
 func (h *Handle) LinkSetBrNeighSuppress(link Link, mode bool) error {
@@ -2701,7 +2813,7 @@ func (h *Handle) setProtinfoAttr(link Link, mode bool, attr int) error {
 // LinkSetTxQLen sets the transaction queue length for the link.
 // Equivalent to: `ip link set $link txqlen $qlen`
 func LinkSetTxQLen(link Link, qlen int) error {
-	return pkgHandle.LinkSetTxQLen(link, qlen)
+	return pkgHandle().LinkSetTxQLen(link, qlen)
 }
 
 // LinkSetTxQLen sets the transaction queue length for the link.
@@ -2729,7 +2841,7 @@ func (h *Handle) LinkSetTxQLen(link Link, qlen int) error {
 // with iproute2 as well use it as a reference in nft filters.
 // Equivalent to: `ip link set $link group $id`
 func LinkSetGroup(link Link, group int) error {
-	return pkgHandle.LinkSetGroup(link, group)
+	return pkgHandle().LinkSetGroup(link, group)
 }
 
 // LinkSetGroup sets the link group id which can be used to perform mass actions
@@ -2757,7 +2869,7 @@ func (h *Handle) LinkSetGroup(link Link, group int) error {
 // LinkSetIP6AddrGenMode sets the IPv6 address generation mode of the link device.
 // Equivalent to: `ip link set $link addrgenmode $mode`
 func LinkSetIP6AddrGenMode(link Link, mode int) error {
-	return pkgHandle.LinkSetIP6AddrGenMode(link, mode)
+	return pkgHandle().LinkSetIP6AddrGenMode(link, mode)
 }
 
 // LinkSetIP6AddrGenMode sets the IPv6 address generation mode of the link device.
@@ -2796,6 +2908,15 @@ func addNetkitAttrs(nk *Netkit, linkInfo *nl.RtAttr, flag int) error {
 	data.AddRtAttr(nl.IFLA_NETKIT_SCRUB, nl.Uint32Attr(uint32(nk.Scrub)))
 	data.AddRtAttr(nl.IFLA_NETKIT_PEER_SCRUB, nl.Uint32Attr(uint32(nk.PeerScrub)))
 
+	// Any headroom or tailroom set on the primary device attributes will result in
+	// the kernel carrying them over into the peer device attributes for us.
+	if nk.DesiredHeadroom > 0 {
+		data.AddRtAttr(nl.IFLA_NETKIT_HEADROOM, nl.Uint16Attr(nk.DesiredHeadroom))
+	}
+	if nk.DesiredTailroom > 0 {
+		data.AddRtAttr(nl.IFLA_NETKIT_TAILROOM, nl.Uint16Attr(nk.DesiredTailroom))
+	}
+
 	if (flag & unix.NLM_F_EXCL) == 0 {
 		// Modifying peer link attributes will not take effect
 		return nil
@@ -2813,6 +2934,12 @@ func addNetkitAttrs(nk *Netkit, linkInfo *nl.RtAttr, flag int) error {
 	peer.AddChild(msg)
 	if nk.peerLinkAttrs.Name != "" {
 		peer.AddRtAttr(unix.IFLA_IFNAME, nl.ZeroTerminated(nk.peerLinkAttrs.Name))
+	}
+	if nk.peerLinkAttrs.NumRxQueues > 0 {
+		peer.AddRtAttr(unix.IFLA_NUM_RX_QUEUES, nl.Uint32Attr(uint32(nk.peerLinkAttrs.NumRxQueues)))
+	}
+	if nk.peerLinkAttrs.NumTxQueues > 0 {
+		peer.AddRtAttr(unix.IFLA_NUM_TX_QUEUES, nl.Uint32Attr(uint32(nk.peerLinkAttrs.NumTxQueues)))
 	}
 	if nk.peerLinkAttrs.MTU > 0 {
 		peer.AddRtAttr(unix.IFLA_MTU, nl.Uint32Attr(uint32(nk.peerLinkAttrs.MTU)))
@@ -2864,6 +2991,10 @@ func parseNetkitData(link Link, data []syscall.NetlinkRouteAttr) {
 		case nl.IFLA_NETKIT_PEER_SCRUB:
 			netkit.supportsScrub = true
 			netkit.PeerScrub = NetkitScrub(native.Uint32(datum.Value[0:4]))
+		case nl.IFLA_NETKIT_HEADROOM:
+			netkit.DesiredHeadroom = native.Uint16(datum.Value[0:2])
+		case nl.IFLA_NETKIT_TAILROOM:
+			netkit.DesiredTailroom = native.Uint16(datum.Value[0:2])
 		}
 	}
 }
@@ -2980,6 +3111,8 @@ func parseVxlanData(link Link, data []syscall.NetlinkRouteAttr) {
 			vxlan.GBP = true
 		case nl.IFLA_VXLAN_FLOWBASED:
 			vxlan.FlowBased = int8(datum.Value[0]) != 0
+		case nl.IFLA_VXLAN_VNIFILTER:
+			vxlan.VniFilter = int8(datum.Value[0]) != 0
 		case nl.IFLA_VXLAN_AGEING:
 			vxlan.Age = int(native.Uint32(datum.Value[0:4]))
 			vxlan.NoAge = vxlan.Age == 0
@@ -3365,15 +3498,24 @@ func addGretapAttrs(gretap *Gretap, linkInfo *nl.RtAttr) {
 	data.AddRtAttr(nl.IFLA_GRE_ENCAP_FLAGS, nl.Uint16Attr(gretap.EncapFlags))
 	data.AddRtAttr(nl.IFLA_GRE_ENCAP_SPORT, htons(gretap.EncapSport))
 	data.AddRtAttr(nl.IFLA_GRE_ENCAP_DPORT, htons(gretap.EncapDport))
+	data.AddRtAttr(nl.IFLA_GRE_IGNORE_DF, nl.Uint8Attr(uint8(gretap.IgnoreDf)))
+	if gretap.FlowInfo != 0 {
+		data.AddRtAttr(nl.IFLA_GRE_FLOWINFO, htonl(gretap.FlowInfo))
+	}
+	if gretap.TnlFlags != 0 {
+		data.AddRtAttr(nl.IFLA_GRE_FLAGS, nl.Uint32Attr(gretap.TnlFlags))
+	}
 }
 
 func parseGretapData(link Link, data []syscall.NetlinkRouteAttr) {
 	gre := link.(*Gretap)
 	for _, datum := range data {
 		switch datum.Attr.Type {
-		case nl.IFLA_GRE_OKEY:
-			gre.IKey = ntohl(datum.Value[0:4])
+		case nl.IFLA_GRE_LINK:
+			gre.Link = native.Uint32(datum.Value[0:4])
 		case nl.IFLA_GRE_IKEY:
+			gre.IKey = ntohl(datum.Value[0:4])
+		case nl.IFLA_GRE_OKEY:
 			gre.OKey = ntohl(datum.Value[0:4])
 		case nl.IFLA_GRE_LOCAL:
 			gre.Local = net.IP(datum.Value)
@@ -3399,6 +3541,12 @@ func parseGretapData(link Link, data []syscall.NetlinkRouteAttr) {
 			gre.EncapFlags = native.Uint16(datum.Value[0:2])
 		case nl.IFLA_GRE_COLLECT_METADATA:
 			gre.FlowBased = true
+		case nl.IFLA_GRE_IGNORE_DF:
+			gre.IgnoreDf = GretapIgnoreDf(datum.Value[0])
+		case nl.IFLA_GRE_FLOWINFO:
+			gre.FlowInfo = ntohl(datum.Value[0:4])
+		case nl.IFLA_GRE_FLAGS:
+			gre.TnlFlags = native.Uint32(datum.Value[0:4])
 		}
 	}
 }
@@ -3450,12 +3598,21 @@ func addGretunAttrs(gre *Gretun, linkInfo *nl.RtAttr) {
 	data.AddRtAttr(nl.IFLA_GRE_ENCAP_FLAGS, nl.Uint16Attr(gre.EncapFlags))
 	data.AddRtAttr(nl.IFLA_GRE_ENCAP_SPORT, htons(gre.EncapSport))
 	data.AddRtAttr(nl.IFLA_GRE_ENCAP_DPORT, htons(gre.EncapDport))
+	data.AddRtAttr(nl.IFLA_GRE_IGNORE_DF, boolAttr(gre.IgnoreDf))
+	if gre.FlowInfo != 0 {
+		data.AddRtAttr(nl.IFLA_GRE_FLOWINFO, htonl(gre.FlowInfo))
+	}
+	if gre.TnlFlags != 0 {
+		data.AddRtAttr(nl.IFLA_GRE_FLAGS, nl.Uint32Attr(gre.TnlFlags))
+	}
 }
 
 func parseGretunData(link Link, data []syscall.NetlinkRouteAttr) {
 	gre := link.(*Gretun)
 	for _, datum := range data {
 		switch datum.Attr.Type {
+		case nl.IFLA_GRE_LINK:
+			gre.Link = native.Uint32(datum.Value[0:4])
 		case nl.IFLA_GRE_IKEY:
 			gre.IKey = ntohl(datum.Value[0:4])
 		case nl.IFLA_GRE_OKEY:
@@ -3484,6 +3641,12 @@ func parseGretunData(link Link, data []syscall.NetlinkRouteAttr) {
 			gre.EncapDport = ntohs(datum.Value[0:2])
 		case nl.IFLA_GRE_COLLECT_METADATA:
 			gre.FlowBased = true
+		case nl.IFLA_GRE_IGNORE_DF:
+			gre.IgnoreDf = datum.Value[0] != 0
+		case nl.IFLA_GRE_FLOWINFO:
+			gre.FlowInfo = ntohl(datum.Value[0:4])
+		case nl.IFLA_GRE_FLAGS:
+			gre.TnlFlags = native.Uint32(datum.Value[0:4])
 		}
 	}
 }
@@ -4016,7 +4179,7 @@ func (h *Handle) LinkSetBondSlaveQueueId(link Link, queueId uint16) error {
 
 // LinkSetBondSlaveQueueId modify bond slave queue-id.
 func LinkSetBondSlaveQueueId(link Link, queueId uint16) error {
-	return pkgHandle.LinkSetBondSlaveQueueId(link, queueId)
+	return pkgHandle().LinkSetBondSlaveQueueId(link, queueId)
 }
 
 func vethStatsSerialize(stats ethtoolStats) ([]byte, error) {
