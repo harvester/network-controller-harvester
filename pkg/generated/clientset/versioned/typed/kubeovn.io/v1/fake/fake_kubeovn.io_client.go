@@ -28,6 +28,18 @@ type FakeKubeovnV1 struct {
 	*testing.Fake
 }
 
+func (c *FakeKubeovnV1) BgpConves() v1.BgpConfInterface {
+	return newFakeBgpConves(c)
+}
+
+func (c *FakeKubeovnV1) DNSNameResolvers() v1.DNSNameResolverInterface {
+	return newFakeDNSNameResolvers(c)
+}
+
+func (c *FakeKubeovnV1) EvpnConves() v1.EvpnConfInterface {
+	return newFakeEvpnConves(c)
+}
+
 func (c *FakeKubeovnV1) IPs() v1.IPInterface {
 	return newFakeIPs(c)
 }
@@ -76,6 +88,10 @@ func (c *FakeKubeovnV1) QoSPolicies() v1.QoSPolicyInterface {
 	return newFakeQoSPolicies(c)
 }
 
+func (c *FakeKubeovnV1) RouterLBRules() v1.RouterLBRuleInterface {
+	return newFakeRouterLBRules(c)
+}
+
 func (c *FakeKubeovnV1) SecurityGroups() v1.SecurityGroupInterface {
 	return newFakeSecurityGroups(c)
 }
@@ -102,6 +118,10 @@ func (c *FakeKubeovnV1) Vpcs() v1.VpcInterface {
 
 func (c *FakeKubeovnV1) VpcDnses() v1.VpcDnsInterface {
 	return newFakeVpcDnses(c)
+}
+
+func (c *FakeKubeovnV1) VpcEgressGateways(namespace string) v1.VpcEgressGatewayInterface {
+	return newFakeVpcEgressGateways(c, namespace)
 }
 
 func (c *FakeKubeovnV1) VpcNatGateways() v1.VpcNatGatewayInterface {

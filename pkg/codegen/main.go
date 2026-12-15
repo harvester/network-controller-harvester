@@ -19,6 +19,13 @@ import (
 
 func main() {
 	os.Unsetenv("GOPATH")
+
+	restore := separateGenTagsFromType(map[string]string{
+		"vendor/github.com/kubeovn/kube-ovn/pkg/apis/kubeovn/v1/subnet.go": "Subnet",
+		"vendor/github.com/kubeovn/kube-ovn/pkg/apis/kubeovn/v1/vpc.go":    "Vpc",
+	})
+	defer restore()
+
 	controllergen.Run(args.Options{
 		OutputPackage: "github.com/harvester/harvester-network-controller/pkg/generated",
 		Boilerplate:   "hack/boilerplate.go.txt",
@@ -67,6 +74,61 @@ func main() {
 		},
 	})
 	nadControllerInterfaceRefactor()
+}
+
+// separateGenTagsFromType inserts an empty line between the generation tags and the struct definition of the given
+// types (file path -> type name). Wrangler controller-gen only reads tags such as `+genclient:nonNamespaced` from the
+// second closest comment block of a type, so tags placed directly above the struct (as kube-ovn does) are ignored and
+// cluster scoped resources get namespaced clients. The returned function restores the original file contents.
+func separateGenTagsFromType(files map[string]string) func() {
+	originals := make(map[string][]byte, len(files))
+	restore := func() {
+		for path, content := range originals {
+			if err := os.WriteFile(path, content, 0644); err != nil { //nolint:gosec // path is a hardcoded constant, not user-controlled
+				logrus.Errorf("failed to restore %s: %v", path, err)
+			}
+		}
+	}
+
+	for path, typeName := range files {
+		input, err := os.ReadFile(path) //nolint:gosec // path is a hardcoded constant, not user-controlled
+		if err != nil {
+			restore()
+			logrus.Fatalf("failed to read %s: %v", path, err)
+		}
+
+		typeDef := []byte("\ntype " + typeName + " struct {")
+		if !bytes.Contains(input, typeDef) {
+			restore()
+			logrus.Fatalf("failed to find definition of type %s in %s", typeName, path)
+		}
+		output := separateTypeFromComment(input, typeDef)
+		if bytes.Equal(input, output) {
+			continue
+		}
+
+		originals[path] = input
+		if err := os.WriteFile(path, output, 0644); err != nil { //nolint:gosec // path is a hardcoded constant, not user-controlled
+			restore()
+			logrus.Fatalf("failed to update %s: %v", path, err)
+		}
+	}
+
+	return restore
+}
+
+// separateTypeFromComment inserts an empty line before typeDef if the preceding line is a comment.
+func separateTypeFromComment(input, typeDef []byte) []byte {
+	idx := bytes.Index(input, typeDef)
+	prevLineStart := bytes.LastIndexByte(input[:idx], '\n') + 1
+	if !bytes.HasPrefix(bytes.TrimSpace(input[prevLineStart:idx]), []byte("//")) {
+		return input
+	}
+
+	output := make([]byte, 0, len(input)+1)
+	output = append(output, input[:idx+1]...)
+	output = append(output, '\n')
+	return append(output, input[idx+1:]...)
 }
 
 // copied from https://github.com/harvester/harvester/blob/854e8fb7142f172dbedb7479ddef916608678c8a/pkg/codegen/main.go#L239
