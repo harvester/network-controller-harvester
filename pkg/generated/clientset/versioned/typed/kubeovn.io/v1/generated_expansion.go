@@ -18,6 +18,12 @@ limitations under the License.
 
 package v1
 
+type BgpConfExpansion interface{}
+
+type DNSNameResolverExpansion interface{}
+
+type EvpnConfExpansion interface{}
+
 type IPExpansion interface{}
 
 type IPPoolExpansion interface{}
@@ -42,6 +48,8 @@ type ProviderNetworkExpansion interface{}
 
 type QoSPolicyExpansion interface{}
 
+type RouterLBRuleExpansion interface{}
+
 type SecurityGroupExpansion interface{}
 
 type SubnetExpansion interface{}
@@ -55,5 +63,7 @@ type VlanExpansion interface{}
 type VpcExpansion interface{}
 
 type VpcDnsExpansion interface{}
+
+type VpcEgressGatewayExpansion interface{}
 
 type VpcNatGatewayExpansion interface{}

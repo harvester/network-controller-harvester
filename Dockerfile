@@ -1,10 +1,10 @@
-FROM registry.suse.com/bci/golang:1.26 AS builder
+FROM registry.suse.com/bci/golang:1.27 AS builder
 ARG MK_HOST_ARCH
 ENV ARCH=$MK_HOST_ARCH
 ENV GOTOOLCHAIN=auto
 RUN zypper -n rm container-suseconnect && \
     zypper -n install git curl gzip tar wget awk
-COPY --from=golangci/golangci-lint:v2.12.2-alpine@sha256:91b27804074a0bacea298707f016911e60cf0cdbc6c7bf5ccacb5f0606d18d60 \
+COPY --from=golangci/golangci-lint:v2.16.0-alpine@sha256:6f57a3cf4ec1cfcfc6d7f17eaf42b139372d760baa4b4ef11323d72d0be28ad5 \
     /usr/bin/golangci-lint /usr/local/bin/golangci-lint
 RUN GO111MODULE=on go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.18.0 && \
     GO111MODULE=on go install golang.org/x/tools/cmd/goimports@v0.43.0

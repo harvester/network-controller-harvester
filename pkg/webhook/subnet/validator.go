@@ -89,11 +89,11 @@ func (v *Validator) Update(_ *admission.Request, oldObj, newObj runtime.Object) 
 		return err
 	}
 
-	if newSubnetSpec.Provider != oldSubnetSpec.Provider && (oldSubnet.Status.V4UsingIPs != 0 || oldSubnet.Status.V6UsingIPs != 0) {
+	if newSubnetSpec.Provider != oldSubnetSpec.Provider && subnetHasIPsInUse(oldSubnet) {
 		return fmt.Errorf("cannot update provider %s for subnet %s as VMs are still using it", newSubnetSpec.Provider, oldSubnet.Name)
 	}
 
-	if newSubnetSpec.Vpc != oldSubnetSpec.Vpc && (oldSubnet.Status.V4UsingIPs != 0 || oldSubnet.Status.V6UsingIPs != 0) {
+	if newSubnetSpec.Vpc != oldSubnetSpec.Vpc && subnetHasIPsInUse(oldSubnet) {
 		return fmt.Errorf("cannot update vpc %s for subnet %s as VMs are still using it", newSubnetSpec.Vpc, oldSubnet.Name)
 	}
 
@@ -122,6 +122,11 @@ func (v *Validator) Update(_ *admission.Request, oldObj, newObj runtime.Object) 
 	}
 
 	return nil
+}
+
+// subnetHasIPsInUse reports whether any IPv4 or IPv6 addresses of the subnet are allocated.
+func subnetHasIPsInUse(subnet *kubeovnv1.Subnet) bool {
+	return !subnet.Status.V4UsingIPs.EqualInt64(0) || !subnet.Status.V6UsingIPs.EqualInt64(0)
 }
 
 func (v *Validator) canUpdateDHCPSetting(oldSubnet, newSubnet *kubeovnv1.Subnet) error {

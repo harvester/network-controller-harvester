@@ -2,6 +2,8 @@ package netlink
 
 import (
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/vishvananda/netlink/nl"
@@ -9,16 +11,78 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Empty handle used by the netlink package methods
-var pkgHandle = &Handle{}
+// pkgOptions holds the options configured via [ConfigureHandle] for use by
+// the package-level global functions.
+var pkgOptions HandleOptions
+var oncePkgOptions sync.Once
 
-// Handle is an handle for the netlink requests on a
+// ConfigureHandle configures the options used by the netlink package's global
+// functions like [LinkList] and [AddrList]. It does not affect any existing or
+// future [Handle] returned by [NewHandle] and friends; those need to be
+// configured explicitly and don't inherit from this configuration.
+//
+// This function is not safe to call concurrently with other global functions.
+// Invoke it from init() functions only.
+//
+// Returns an error if called more than once per process.
+func ConfigureHandle(opts HandleOptions) error {
+	called := false
+	oncePkgOptions.Do(func() {
+		pkgOptions = opts
+		called = true
+	})
+	if !called {
+		return fmt.Errorf("netlink package handle already configured")
+	}
+	return nil
+}
+
+// pkgHandle returns a socket-less Handle initialized with the package-level
+// options. It is used by global package functions; each call opens its own
+// sockets in the caller's current network namespace.
+func pkgHandle() *Handle {
+	return &Handle{options: pkgOptions}
+}
+
+// HandleOptions defines the options for creating a netlink Handle, allowing the
+// caller to customize its behaviour.
+type HandleOptions struct {
+	// DisableVFInfoCollection controls whether to fetch VF information for each
+	// link. This is an expensive operation and should be disabled if the caller
+	// does not need the VF information.
+	DisableVFInfoCollection bool
+
+	// RetryInterrupted controls whether to automatically retry dump operations a
+	// number of times if they fail with EINTR before finally returning
+	// [ErrDumpInterrupted].
+	RetryInterrupted bool
+}
+
+// Handle is a handle for the netlink requests on a
 // specific network namespace. All the requests on the
 // same netlink family share the same netlink socket,
 // which gets released when the handle is Close'd.
 type Handle struct {
-	sockets      map[int]*nl.SocketHandle
-	lookupByDump bool
+	sockets map[int]*nl.SocketHandle
+	options HandleOptions
+
+	lookupByDump atomic.Bool
+}
+
+// DisableVFInfoCollection configures the handle to skip VF information fetching
+//
+// Deprecated: Use [NewHandleWithOptions] and set
+// [HandleOptions.DisableVFInfoCollection] instead.
+func (h *Handle) DisableVFInfoCollection() *Handle {
+	h.options.DisableVFInfoCollection = true
+	return h
+}
+
+// RetryInterrupted configures the handle to automatically retry dump operations
+// if they fail with EINTR before returning [ErrDumpInterrupted].
+func (h *Handle) RetryInterrupted() *Handle {
+	h.options.RetryInterrupted = true
+	return h
 }
 
 // SetSocketTimeout configures timeout for default netlink sockets
@@ -48,7 +112,8 @@ func (h *Handle) SupportsNetlinkFamily(nlFamily int) bool {
 // If no families are specified, all the families the netlink package
 // supports will be automatically added.
 func NewHandle(nlFamilies ...int) (*Handle, error) {
-	return newHandle(netns.None(), netns.None(), nlFamilies...)
+	none := netns.None()
+	return newHandle(none, none, HandleOptions{}, nlFamilies...)
 }
 
 // SetSocketTimeout sets the send and receive timeout for each socket in the
@@ -126,21 +191,36 @@ func (h *Handle) SetStrictCheck(state bool) error {
 // specified by ns. If ns=netns.None(), current network namespace
 // will be assumed
 func NewHandleAt(ns netns.NsHandle, nlFamilies ...int) (*Handle, error) {
-	return newHandle(ns, netns.None(), nlFamilies...)
+	return newHandle(ns, netns.None(), HandleOptions{}, nlFamilies...)
 }
 
 // NewHandleAtFrom works as NewHandle but allows client to specify the
 // new and the origin netns Handle.
 func NewHandleAtFrom(newNs, curNs netns.NsHandle) (*Handle, error) {
-	return newHandle(newNs, curNs)
+	return newHandle(newNs, curNs, HandleOptions{})
 }
 
-func newHandle(newNs, curNs netns.NsHandle, nlFamilies ...int) (*Handle, error) {
-	h := &Handle{sockets: map[int]*nl.SocketHandle{}}
+// NewHandleWithOptions returns a Handle created using the specified options.
+func NewHandleWithOptions(opts HandleOptions, nlFamilies ...int) (*Handle, error) {
+	return newHandle(netns.None(), netns.None(), opts, nlFamilies...)
+}
+
+// NewHandleAtWithOptions returns a Handle created using the specified options
+// in the specified network namespace.
+func NewHandleAtWithOptions(ns netns.NsHandle, opts HandleOptions, nlFamilies ...int) (*Handle, error) {
+	return newHandle(ns, netns.None(), opts, nlFamilies...)
+}
+
+func newHandle(newNs, curNs netns.NsHandle, opts HandleOptions, nlFamilies ...int) (*Handle, error) {
+	h := &Handle{
+		sockets: map[int]*nl.SocketHandle{},
+		options: opts,
+	}
 	fams := nl.SupportedNlFamilies
 	if len(nlFamilies) != 0 {
 		fams = nlFamilies
 	}
+
 	for _, f := range fams {
 		s, err := nl.GetNetlinkSocketAt(newNs, curNs, f)
 		if err != nil {
@@ -151,12 +231,16 @@ func newHandle(newNs, curNs netns.NsHandle, nlFamilies ...int) (*Handle, error) 
 	return h, nil
 }
 
-// Close releases the resources allocated to this handle
-func (h *Handle) Close() {
+// Close closes all netlink sockets held by this Handle.
+func (h *Handle) Close() error {
+	var firstErr error
 	for _, sh := range h.sockets {
-		sh.Close()
+		if err := sh.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
 	h.sockets = nil
+	return firstErr
 }
 
 // Delete releases the resources allocated to this handle
@@ -164,13 +248,15 @@ func (h *Handle) Close() {
 // Deprecated: use Close instead which is in line with typical resource release
 // patterns for files and other resources.
 func (h *Handle) Delete() {
-	h.Close()
+	_ = h.Close()
 }
 
 func (h *Handle) newNetlinkRequest(proto, flags int) *nl.NetlinkRequest {
 	// Do this so that package API still use nl package variable nextSeqNr
 	if h.sockets == nil {
-		return nl.NewNetlinkRequest(proto, flags)
+		req := nl.NewNetlinkRequest(proto, flags)
+		req.RetryInterrupted = h.options.RetryInterrupted
+		return req
 	}
 	return &nl.NetlinkRequest{
 		NlMsghdr: unix.NlMsghdr{
@@ -179,5 +265,7 @@ func (h *Handle) newNetlinkRequest(proto, flags int) *nl.NetlinkRequest {
 			Flags: unix.NLM_F_REQUEST | uint16(flags),
 		},
 		Sockets: h.sockets,
+
+		RetryInterrupted: h.options.RetryInterrupted,
 	}
 }
