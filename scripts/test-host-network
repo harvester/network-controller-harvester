@@ -1,0 +1,15 @@
+#!/bin/bash
+# Run the host network interface tests in disposable network namespaces.
+# The test binary runs as an unprivileged user inside a user namespace
+# (unshare -rn), so it needs no root and cannot touch the host's network.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+test_dir=$(mktemp -d)
+trap 'rm -rf "$test_dir"' EXIT
+
+go test -c -tags=integration -o "$test_dir/iface.test" ./pkg/network/iface
+go test -c -tags=integration -o "$test_dir/hnc.test" ./pkg/controller/agent/hostnetworkconfig
+
+unshare -rn "$test_dir/iface.test" -test.v -test.timeout=120s -test.run 'TestNativeVlan|TestTaggedVlan|TestGetMgmtInterface|TestMgmtInterfaceFromDefaultRoute' "$@"
+unshare -rn "$test_dir/hnc.test" -test.v -test.timeout=120s -test.run 'TestCheckHostInterfaceAllowed' "$@"

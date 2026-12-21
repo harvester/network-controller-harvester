@@ -40,7 +40,7 @@ type LeaseManager struct {
 	hncUID        types.UID // UID of the parent HostNetworkConfig object to guard against quick recreation races
 	vlanLinkIndex int       // Tracks the kernel's ifindex incarnation
 
-	iface  string      // the vlan sub-interface name e.g. cn2-br.100 (lease works on it)
+	iface  string      // the host interface the lease works on: e.g. cn2-br.100, or the bridge cn2-br for native VLAN 1
 	link   *iface.Link // parent bridge link e.g. cn2-br
 	vlanID uint16
 	family networkv1.IPFamily

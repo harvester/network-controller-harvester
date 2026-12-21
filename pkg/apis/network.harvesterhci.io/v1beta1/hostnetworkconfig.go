@@ -56,8 +56,9 @@ type HostNetworkConfigSpec struct {
 	// +optional
 	Underlay bool `json:"underlay"`
 
-	// Required, must be 1-4094
-	// +kubebuilder:validation:Minimum=1
+	// Required, must be 0-4094. 0 means untagged: like VLAN 1, the bridge's native
+	// VLAN, the addresses are placed on the cluster network bridge itself.
+	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=4094
 	VlanID uint16 `json:"vlanID"`
 

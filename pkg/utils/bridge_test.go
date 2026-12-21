@@ -40,3 +40,24 @@ func TestBridgeRelatedFunctions(t *testing.T) {
 		})
 	}
 }
+
+func TestGetHostNetworkDevice(t *testing.T) {
+	assert.True(t, IsNativeHostNetworkVlan(0))
+	assert.True(t, IsNativeHostNetworkVlan(1))
+	assert.False(t, IsNativeHostNetworkVlan(2))
+	assert.Equal(t, "cn2-br", GetHostNetworkDevice("cn2-br", 0), "untagged uses the bridge")
+	assert.Equal(t, "cn2-br", GetHostNetworkDevice("cn2-br", 1), "native VLAN 1 uses the bridge")
+	assert.Equal(t, "mgmt-br", GetClusterNetworkHostDevice("mgmt", 0))
+	assert.Equal(t, "cn2-br.2025", GetHostNetworkDevice("cn2-br", 2025))
+	assert.Equal(t, "mgmt-br", GetClusterNetworkHostDevice("mgmt", 1))
+	assert.Equal(t, "mgmt-br.100", GetClusterNetworkHostDevice("mgmt", 100))
+}
+
+func TestSameHostNetworkVlan(t *testing.T) {
+	assert.True(t, SameHostNetworkVlan(0, 1), "untagged and native VLAN 1 share the bridge")
+	assert.True(t, SameHostNetworkVlan(1, 0))
+	assert.True(t, SameHostNetworkVlan(0, 0))
+	assert.True(t, SameHostNetworkVlan(100, 100))
+	assert.False(t, SameHostNetworkVlan(0, 100))
+	assert.False(t, SameHostNetworkVlan(1, 2))
+}

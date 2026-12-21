@@ -148,9 +148,11 @@ spec:
               underlay:
                 type: boolean
               vlanID:
-                description: Required, must be 1-4094
+                description: |-
+                  Required, must be 0-4094. 0 means untagged: like VLAN 1, the bridge's native
+                  VLAN, the addresses are placed on the cluster network bridge itself.
                 maximum: 4094
-                minimum: 1
+                minimum: 0
                 type: integer
             required:
             - clusterNetwork

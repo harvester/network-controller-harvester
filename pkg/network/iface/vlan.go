@@ -11,6 +11,7 @@ import (
 
 	"github.com/sirupsen/logrus"
 
+	"github.com/containernetworking/plugins/pkg/netlinksafe"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -109,10 +110,9 @@ func (l *Link) DelVlanSubInterface(vid uint16) error {
 // on the link.
 // SetIPAddress is the legacy API for single-IPv4 management.
 func (l *Link) SetIPAddress(cidr string, vid uint16) error {
-	linkName := utils.GetClusterNetworkBrVlanDevice(l.Attrs().Name, vid)
-	vlanLink, err := netlink.LinkByName(linkName)
+	vlanLink, err := l.hostLink(vid)
 	if err != nil {
-		return fmt.Errorf("finding vlan subinterface failed, error: %v, link: %s, vid: %d", err, linkName, vid)
+		return err
 	}
 
 	ipAddr, err := netlink.ParseAddr(cidr)
@@ -120,6 +120,7 @@ func (l *Link) SetIPAddress(cidr string, vid uint16) error {
 		return err
 	}
 
+	ownedAddrs.add(vlanLink.Attrs().Name, ipAddr.IP.String())
 	if err := netlink.AddrReplace(vlanLink, ipAddr); err != nil {
 		return fmt.Errorf("set ip address failed, error: %v, link: %s, ipNet: %v", err, l.Attrs().Name, ipAddr)
 	}
@@ -132,28 +133,34 @@ func (l *Link) SetIPAddress(cidr string, vid uint16) error {
 	return nil
 }
 
+// isAddrNotFound reports whether an address deletion failed because the address
+// or link is already gone. The local check is cheaper than a reconciler cycle.
+func isAddrNotFound(err error) bool {
+	errMsg := err.Error()
+	// Check wrapped errors or standard os/syscall errors
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.ENODEV) || errors.Is(err, syscall.EADDRNOTAVAIL) {
+		return true
+	}
+	return strings.Contains(errMsg, "no such process") ||
+		strings.Contains(errMsg, "address not found") ||
+		strings.Contains(errMsg, "does not exist")
+}
+
 // syncFamilyIPs clears stale addresses of a given family, keeping only the expectedIP.
 // It requires a non-nil expectedIP to execute; if expectedIP is nil, it skips cleanup entirely
 // to protect unmanaged or other-family addresses during partial/single-family updates.
+//
+// Only addresses the HNC owns (applied by it, or adopted from its status after an agent
+// restart) are removed. Other components place addresses on the HNC interface too: kube-vip
+// announces RWX VIPs on it, and for untagged/VLAN 1 it is the cluster network bridge, which
+// may hold host addresses. Removing those would break them on every reconcile.
 func (l *Link) syncFamilyIPs(vlanLink netlink.Link, family int, expectedIP net.IP, linkName string) error {
 	// If no expected IP is provided for this family, skip syncing/cleaning up.
 	if expectedIP == nil {
 		return nil
 	}
 
-	// The local check is cheaper than a reconciler cycle; all system calls are expensive.
-	isNotFound := func(err error) bool {
-		errMsg := err.Error()
-		// Check wrapped errors or standard os/syscall errors
-		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH) || errors.Is(err, syscall.ENODEV) {
-			return true
-		}
-		return strings.Contains(errMsg, "no such process") ||
-			strings.Contains(errMsg, "address not found") ||
-			strings.Contains(errMsg, "does not exist")
-	}
-
-	addresses, err := netlink.AddrList(vlanLink, family)
+	addresses, err := netlinksafe.AddrList(vlanLink, family)
 	if err != nil {
 		return fmt.Errorf("listing addresses for family %d failed: %v", family, err)
 	}
@@ -164,13 +171,19 @@ func (l *Link) syncFamilyIPs(vlanLink netlink.Link, family int, expectedIP net.I
 			continue
 		}
 
+		if !ownedAddrs.has(vlanLink.Attrs().Name, address.IP) {
+			continue
+		}
+
 		if expectedIP == nil || !expectedIP.Equal(address.IP) {
 			if err := netlink.AddrDel(vlanLink, &address); err != nil {
-				if isNotFound(err) {
+				if isAddrNotFound(err) {
+					ownedAddrs.remove(vlanLink.Attrs().Name, address.IP)
 					continue
 				}
 				return fmt.Errorf("delete stale ip address failed, error: %v, link: %s, ipNet: %v", err, linkName, address)
 			}
+			ownedAddrs.remove(vlanLink.Attrs().Name, address.IP)
 		}
 	}
 	return nil
@@ -181,11 +194,11 @@ func (l *Link) SetMultiFamilyIPAddresses(ips *MultiFamilyIPWithLease, vid uint16
 	if ips == nil {
 		return fmt.Errorf("SetMultiFamilyIPAddresses: the input ips is nil")
 	}
-	linkName := utils.GetClusterNetworkBrVlanDevice(l.Attrs().Name, vid)
-	vlanLink, err := netlink.LinkByName(linkName)
+	vlanLink, err := l.hostLink(vid)
 	if err != nil {
-		return fmt.Errorf("finding vlan subinterface failed, error: %v, link: %s, vid: %d", err, linkName, vid)
+		return err
 	}
+	linkName := vlanLink.Attrs().Name
 
 	// --- Step 0: Parse both IPs first and validate before any 'write' actions ---
 	var desiredIPv4Addr, desiredIPv6Addr *netlink.Addr
@@ -223,7 +236,7 @@ func (l *Link) SetMultiFamilyIPAddresses(ips *MultiFamilyIPWithLease, vid uint16
 
 	// --- Step 1: Inspect existing IPv4 addresses only if we have a desired IPv4 ---
 	if desiredIPv4Addr != nil {
-		existingIPv4s, err := netlink.AddrList(vlanLink, netlink.FAMILY_V4)
+		existingIPv4s, err := netlinksafe.AddrList(vlanLink, netlink.FAMILY_V4)
 		if err != nil {
 			return fmt.Errorf("failed to list existing ipv4 addresses: %w", err)
 		}
@@ -242,6 +255,15 @@ func (l *Link) SetMultiFamilyIPAddresses(ips *MultiFamilyIPWithLease, vid uint16
 				break
 			}
 		}
+	}
+
+	// Book the desired addresses as owned before applying them, so a failure in between
+	// can never leave an HNC address that cleanup would not remove.
+	if desiredIPv4 != nil {
+		ownedAddrs.add(linkName, desiredIPv4.String())
+	}
+	if desiredIPv6 != nil {
+		ownedAddrs.add(linkName, desiredIPv6.String())
 	}
 
 	// --- Step 2: Apply valid IPv4 and IPv6 addresses ---

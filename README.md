@@ -50,6 +50,34 @@ Run `make generate` to generate related codes.
 /go/src/github.com/harvester/network-controller-harvester$ make generate
 ```
 
+### Host network interface tests
+
+`scripts/test-host-network` runs the HostNetworkConfig interface tests in disposable
+network namespaces. It needs Go and `unshare` with unprivileged user namespaces; it
+does not need root and does not touch the host's network.
+
+A HostNetworkConfig on VLAN 0 (untagged) or VLAN 1 puts its addresses on the cluster
+network bridge itself (e.g. `cn-br`) instead of creating `cn-br.1`; only one of the two
+may exist per cluster network. The bridge's own port carries VLAN 1 as
+`PVID Egress Untagged`, so native VLAN 1 frames reach the host untagged on the bridge
+and never on an 802.1Q subinterface. Other VLANs keep using `<bridge>.<vid>`.
+On any HNC interface, the agent only ever removes addresses it placed there itself (or
+recorded in the HNC status), so RWX VIPs that kube-vip adds to the same interface and host
+addresses on the bridge survive reconciles and IP changes. It refuses VLAN 1
+when the bridge already holds host addresses at setup time (e.g. `mgmt-br` with the
+management IP in an untagged install), and any VLAN whose interface is the node's
+management interface. Use `utils.GetClusterNetworkHostDevice` to get the interface name.
+
+The agent detects the management interface (`mgmt-br` or `mgmt-br.<vid>`) from the
+node IP (`alpha.kubernetes.io/provided-node-ip`), or from the default route if that
+annotation is missing, and records it on the `mgmt` ClusterNetwork as the
+`network.harvesterhci.io/mgmt-interface` annotation. The management VLAN is the same
+on every node: the first agent writes the annotation, the others only verify it, and
+it is never overwritten. The HostNetworkConfig webhook uses it to reject an HNC on the
+management VLAN of `mgmt` (VLAN 0 or 1 for an untagged install). The agent needs `update`
+on `clusternetworks` to write it; without the annotation the webhook allows the HNC and
+the agent refuses it on the node instead.
+
 ### Chart
 
 The chart definition is managed on a central repo `https://github.com/harvester/charts`. Changes need to be sent to it.

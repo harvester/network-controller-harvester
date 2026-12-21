@@ -96,8 +96,13 @@ func (v *Validator) Create(req *admission.Request, newObj runtime.Object) error 
 	}
 
 	// check if clusternetwork exists
-	if _, err := v.cnCache.Get(hnc.Spec.ClusterNetwork); err != nil {
+	cn, err := v.cnCache.Get(hnc.Spec.ClusterNetwork)
+	if err != nil {
 		return fmt.Errorf(createErr, hnc.Name, fmt.Errorf("it refers to a none-existing cluster network %s or error %w", hnc.Spec.ClusterNetwork, err))
+	}
+
+	if err := checkMgmtVlan(cn, hnc); err != nil {
+		return fmt.Errorf(createErr, hnc.Name, err)
 	}
 
 	if err := v.validateHostNetworkConfig(hnc, ValidateCreate); err != nil {
@@ -449,8 +454,9 @@ func (v *Validator) validateHostNetworkConfig(newhnc *networkv1.HostNetworkConfi
 			continue
 		}
 
-		// Enforce VLAN ID uniqueness on creation only to avoid blocking updates on existing duplicate states
-		if op == ValidateCreate && hostnetworkconfig.Spec.VlanID == newhnc.Spec.VlanID {
+		// Enforce VLAN ID uniqueness on creation only to avoid blocking updates on existing duplicate states.
+		// Untagged (0) and native VLAN 1 both use the cluster network bridge, so they count as the same.
+		if op == ValidateCreate && utils.SameHostNetworkVlan(hostnetworkconfig.Spec.VlanID, newhnc.Spec.VlanID) {
 			return fmt.Errorf("hostnetworkconfig %s already exists for cluster network %s with vlanID %d",
 				hostnetworkconfig.Name, hostnetworkconfig.Spec.ClusterNetwork, hostnetworkconfig.Spec.VlanID)
 		}
@@ -760,4 +766,27 @@ func validateIPFamily(hnc *networkv1.HostNetworkConfig, ipFamilyPolicy utils.IPF
 	default:
 		return fmt.Errorf("unsupported ipFamily %q", family)
 	}
+}
+
+// checkMgmtVlan rejects a HostNetworkConfig on the management VLAN of the mgmt cluster
+// network: its interface would be the management interface itself (mgmt-br.<vid>), or
+// share mgmt-br and its subnet with the management IP (untagged install, VLAN 0 or 1).
+//
+// The management interface is recorded on the mgmt ClusterNetwork by the network
+// controller agent (utils.KeyMgmtInterface) and is the same on every node, including
+// nodes that join later. Without the annotation, e.g. before agents are upgraded, the
+// HostNetworkConfig is allowed and the agent refuses it on the node instead.
+// VlanID and ClusterNetwork are immutable, so checking on create is enough.
+func checkMgmtVlan(cn *networkv1.ClusterNetwork, hnc *networkv1.HostNetworkConfig) error {
+	if cn == nil || !utils.IsManagementClusterNetwork(cn.Name) {
+		return nil
+	}
+	mgmtIntf := cn.Annotations[utils.KeyMgmtInterface]
+	mgmtVlan, ok := utils.MgmtVlanFromInterface(mgmtIntf)
+	// Untagged (0) and VLAN 1 are the same native VLAN.
+	if !ok || !utils.SameHostNetworkVlan(mgmtVlan, hnc.Spec.VlanID) {
+		return nil
+	}
+	return fmt.Errorf("vlan %d is the management network (%s) of cluster network %s; use another VLAN",
+		hnc.Spec.VlanID, mgmtIntf, cn.Name)
 }

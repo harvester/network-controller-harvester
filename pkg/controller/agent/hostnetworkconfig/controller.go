@@ -25,7 +25,9 @@ import (
 	"github.com/harvester/harvester-network-controller/pkg/network/vlan"
 	"github.com/harvester/harvester-network-controller/pkg/utils"
 	ctlcorev1 "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/retry"
 )
 
 const (
@@ -45,6 +47,7 @@ type Handler struct {
 	hostNetworkController ctlnetworkv1.HostNetworkConfigController
 	cnCache               ctlnetworkv1.ClusterNetworkCache
 	cnController          ctlnetworkv1.ClusterNetworkController
+	cnClient              ctlnetworkv1.ClusterNetworkClient
 
 	mu            sync.Mutex
 	leaseManagers map[string]*LeaseManager
@@ -56,9 +59,6 @@ func Register(ctx context.Context, management *config.Management) error {
 	nodes := management.CoreFactory.Core().V1().Node()
 	hns := management.HarvesterNetworkFactory.Network().V1beta1().HostNetworkConfig()
 	cns := management.HarvesterNetworkFactory.Network().V1beta1().ClusterNetwork()
-	var mgmtIntf string
-	var err error
-
 	handler := &Handler{
 		nodeName:              management.Options.NodeName,
 		nodeClient:            nodes,
@@ -68,20 +68,20 @@ func Register(ctx context.Context, management *config.Management) error {
 		hostNetworkController: hns,
 		cnCache:               cns.Cache(),
 		cnController:          cns,
+		cnClient:              cns,
 		leaseManagers:         make(map[string]*LeaseManager),
 		ipFamily:              management.Options.IPFamilyPolicy,
 	}
 
-	// The mgmt vlan ID is not stored on any K8s object
-	// Get node primary IP to ensure deterministic management interface detection
-	nodeIP, family := handler.getNodePrimaryIP()
-	mgmtIntf, err = iface.GetMgmtInterface(nodeIP, family)
+	// Detect the management interface (node IP, else default route) and publish it on
+	// the mgmt ClusterNetwork; fall back to the published value if detection fails.
+	mgmtIntf, err := handler.detectMgmtInterface()
 	if err != nil {
-		return fmt.Errorf("failed to get management interface (primary ip %v family %d) for node %s, error: %w", nodeIP, family, handler.nodeName, err)
+		return fmt.Errorf("failed to get management interface for node %s, error: %w", handler.nodeName, err)
 	}
 	handler.mgmtIntfName = mgmtIntf
 
-	logrus.Infof("%s starts on node %s with mgmt interface %s (primary ip %v family %d), host os network stack %s", ControllerName, handler.nodeName, mgmtIntf, nodeIP, family, handler.ipFamily.String())
+	logrus.Infof("%s starts on node %s with mgmt interface %s, host os network stack %s", ControllerName, handler.nodeName, mgmtIntf, handler.ipFamily.String())
 
 	hns.OnChange(ctx, ControllerName, handler.OnChange)
 	hns.OnRemove(ctx, ControllerName, handler.OnRemove)
@@ -101,7 +101,7 @@ func (h *Handler) OnChange(_ string, hnc *networkv1.HostNetworkConfig) (*network
 		return nil, err
 	}
 
-	intfName := utils.GetClusterNetworkBrVlanDevice(utils.GenerateBridgeName(hnc.Spec.ClusterNetwork), hnc.Spec.VlanID)
+	intfName := utils.GetClusterNetworkHostDevice(hnc.Spec.ClusterNetwork, hnc.Spec.VlanID)
 
 	// node selector doesn't match, need to clean up the host network config if exists
 	if !matchNodeSet {
@@ -130,14 +130,20 @@ func (h *Handler) OnChange(_ string, hnc *networkv1.HostNetworkConfig) (*network
 		return hnc, h.updateHostNetworkReadyStatus(hnc, err, nil)
 	}
 
-	if err = bridgelink.CreateVlanSubInterface(hnc.Spec.VlanID); err != nil {
+	// After an agent restart, recognize the addresses this HNC applied before (from its
+	// status), so stale cleanup can remove them while leaving addresses it does not own,
+	// such as RWX VIPs announced by kube-vip on the same interface.
+	iface.AdoptHostAddresses(intfName, h.nodeStatusAddresses(hnc)...)
+
+	if err = h.checkHostInterfaceAllowed(bridgelink, hnc); err != nil {
 		return hnc, h.updateHostNetworkReadyStatus(hnc, err, nil)
 	}
 
-	// Lookup the newly created/ensured vlan subinterface to get its kernel ifindex incarnation
-	vlanSubLink, err := netlink.LinkByName(intfName)
+	// Ensure the host interface (the bridge itself for native VLAN 1, otherwise a VLAN
+	// subinterface) and get its kernel ifindex incarnation
+	vlanSubLink, err := bridgelink.EnsureHostInterface(hnc.Spec.VlanID)
 	if err != nil {
-		return hnc, h.updateHostNetworkReadyStatus(hnc, fmt.Errorf("failed to lookup vlan subinterface %s: %w", intfName, err), nil)
+		return hnc, h.updateHostNetworkReadyStatus(hnc, err, nil)
 	}
 
 	// reconcile cluster network to add vid to the uplink(cluster-bo)
@@ -222,7 +228,7 @@ func (h *Handler) removeHostNetworkInterface(hnc *networkv1.HostNetworkConfig) e
 	if err != nil {
 		if errors.As(err, &netlink.LinkNotFoundError{}) {
 			// stop anyway
-			h.stopLeaseManager(utils.GetClusterNetworkBrVlanDevice(utils.GenerateBridgeName(hnc.Spec.ClusterNetwork), hnc.Spec.VlanID))
+			h.stopLeaseManager(utils.GetClusterNetworkHostDevice(hnc.Spec.ClusterNetwork, hnc.Spec.VlanID))
 			return nil
 		}
 		return err
@@ -231,7 +237,7 @@ func (h *Handler) removeHostNetworkInterface(hnc *networkv1.HostNetworkConfig) e
 	bridgelink, err := v.GetBridgelink()
 	if err != nil {
 		if errors.As(err, &netlink.LinkNotFoundError{}) {
-			h.stopLeaseManager(utils.GetClusterNetworkBrVlanDevice(utils.GenerateBridgeName(hnc.Spec.ClusterNetwork), hnc.Spec.VlanID))
+			h.stopLeaseManager(utils.GetClusterNetworkHostDevice(hnc.Spec.ClusterNetwork, hnc.Spec.VlanID))
 			return nil
 		} else {
 			return fmt.Errorf("failed to get link for bridge %s, error: %w", v.Bridge().Name, err)
@@ -239,14 +245,20 @@ func (h *Handler) removeHostNetworkInterface(hnc *networkv1.HostNetworkConfig) e
 	}
 
 	// the normal cleanup path, release the dhcp lease before tearing down the vlan
-	h.stopLeaseManager(utils.GetClusterNetworkBrVlanDevice(utils.GenerateBridgeName(hnc.Spec.ClusterNetwork), hnc.Spec.VlanID))
+	h.stopLeaseManager(utils.GetClusterNetworkHostDevice(hnc.Spec.ClusterNetwork, hnc.Spec.VlanID))
+
+	// On the shared bridge (native VLAN 1), only the HNC's own addresses are removed.
+	// Adopt those reported in its status in case the agent restarted since applying them.
+	if utils.IsNativeHostNetworkVlan(hnc.Spec.VlanID) {
+		iface.AdoptHostAddresses(bridgelink.Attrs().Name, h.nodeStatusAddresses(hnc)...)
+	}
 
 	if err := bridgelink.DelBridgeVlanSelf(hnc.Spec.VlanID); err != nil {
 		return fmt.Errorf("del bridge vlanconfig %d failed for %s, error: %w", hnc.Spec.VlanID, v.Bridge().Name, err)
 	}
 
-	if err := bridgelink.DelVlanSubInterface(hnc.Spec.VlanID); err != nil {
-		return fmt.Errorf("del vlan subinterface %d failed for %s, error: %w", hnc.Spec.VlanID, v.Bridge().Name, err)
+	if err := bridgelink.RemoveHostInterface(hnc.Spec.VlanID); err != nil {
+		return fmt.Errorf("remove host network interface for vlan %d failed for %s, error: %w", hnc.Spec.VlanID, v.Bridge().Name, err)
 	}
 
 	// reconcile cluster network to delete vid from the uplink(cluster-bo)
@@ -469,7 +481,7 @@ func (h *Handler) stopLeaseManager(vlanIntfName string) {
 }
 
 func (h *Handler) startLeaseManager(bridgelink *iface.Link, vlanSubLink netlink.Link, hnc *networkv1.HostNetworkConfig) (*networkv1.NodeNetworkState, error) {
-	vlanIntfName := utils.GetClusterNetworkBrVlanDevice(bridgelink.Attrs().Name, hnc.Spec.VlanID)
+	vlanIntfName := utils.GetHostNetworkDevice(bridgelink.Attrs().Name, hnc.Spec.VlanID)
 
 	h.mu.Lock()
 
@@ -622,8 +634,15 @@ func (h *Handler) cleanupStaleHostNetworkConfig(hnc *networkv1.HostNetworkConfig
 // the first valid IP from RKE2's alpha.kubernetes.io/provided-node-ip annotation,
 // returning both the IP string and its netlink family.
 func (h *Handler) getNodePrimaryIP() (string, int) {
-	// Use direct client Get since informer cache is not yet synced during Register()
-	node, err := h.nodeClient.Get(h.nodeName, metav1.GetOptions{})
+	// Use direct client Get since informer cache is not yet synced during Register().
+	// Retry API errors: giving up would silently fall back to the default route even
+	// though the node IP is known, e.g. when the agent starts while the API server restarts.
+	var node *corev1.Node
+	err := retry.OnError(apiBackoff, func(err error) bool { return !apierrors.IsNotFound(err) }, func() error {
+		var err error
+		node, err = h.nodeClient.Get(h.nodeName, metav1.GetOptions{})
+		return err
+	})
 	if err != nil {
 		logrus.Warnf("failed to get node %s from API server: %v", h.nodeName, err)
 		return "", 0
@@ -650,4 +669,70 @@ func (h *Handler) getNodePrimaryIP() (string, int) {
 
 	logrus.Warnf("no valid node IP found in annotation alpha.kubernetes.io/provided-node-ip for node %s: %s", h.nodeName, annotationVal)
 	return "", 0
+}
+
+// nodeStatusAddresses returns the addresses this node last reported in the HNC status.
+func (h *Handler) nodeStatusAddresses(hnc *networkv1.HostNetworkConfig) []string {
+	status, ok := hnc.Status.NodeStatus[h.nodeName]
+	if !ok || status.Network == nil {
+		return nil
+	}
+	var addrs []string
+	for _, a := range []string{status.Network.IPv4, status.Network.IPv6} {
+		if a != "" {
+			addrs = append(addrs, a)
+		}
+	}
+	return addrs
+}
+
+// checkHostInterfaceAllowed refuses host interfaces that the HNC must not manage.
+//
+//   - A VLAN subinterface that is the node's management interface, e.g. an HNC on the
+//     mgmt cluster network with the management VLAN ID in a VLAN-tagged install. The
+//     agent would otherwise reuse it and remove the management IP as a stale address.
+//   - For untagged (0) or native VLAN 1, a bridge holding addresses the HNC does not own, e.g. mgmt-br
+//     with the management IP in an untagged install. The HNC would share the interface,
+//     and usually the subnet, with the host.
+func (h *Handler) checkHostInterfaceAllowed(bridgelink *iface.Link, hnc *networkv1.HostNetworkConfig) error {
+	name := utils.GetHostNetworkDevice(bridgelink.Attrs().Name, hnc.Spec.VlanID)
+
+	if !utils.IsNativeHostNetworkVlan(hnc.Spec.VlanID) {
+		if h.mgmtIntfName != "" && name == h.mgmtIntfName {
+			return fmt.Errorf("vlan %d on cluster network %s is the management network of node %s (%s); use another VLAN",
+				hnc.Spec.VlanID, hnc.Spec.ClusterNetwork, h.nodeName, name)
+		}
+		return nil
+	}
+
+	// An 802.1Q <bridge>.1 that is the management interface must never be replaced.
+	// Untagged (0) and VLAN 1 are the same native VLAN, so this applies to both.
+	if legacy := utils.GetClusterNetworkBrVlanDevice(bridgelink.Attrs().Name, utils.DefaultVlanID); h.mgmtIntfName != "" && legacy == h.mgmtIntfName {
+		return fmt.Errorf("vlan %d on cluster network %s is the management network of node %s (%s); use another VLAN",
+			hnc.Spec.VlanID, hnc.Spec.ClusterNetwork, h.nodeName, legacy)
+	}
+
+	iface.AdoptHostAddresses(name, h.nodeStatusAddresses(hnc)...)
+
+	// Only guard the initial setup. Once the HNC holds its address on the bridge,
+	// other components add addresses there too, e.g. kube-vip announcing RWX VIPs on
+	// the HNC interface, and they must not make the HNC unready.
+	established, err := iface.HasOwnedHostAddress(bridgelink)
+	if err != nil || established {
+		return err
+	}
+
+	foreign, err := iface.ForeignHostAddresses(bridgelink, name == h.mgmtIntfName)
+	if err != nil {
+		return err
+	}
+	if len(foreign) == 0 {
+		return nil
+	}
+	if name == h.mgmtIntfName {
+		return fmt.Errorf("native vlan %d on cluster network %s is the untagged management network of node %s (%s holds %s); use another VLAN: %w",
+			hnc.Spec.VlanID, hnc.Spec.ClusterNetwork, h.nodeName, name, strings.Join(foreign, ", "), iface.ErrForeignHostAddress)
+	}
+	return fmt.Errorf("native vlan %d on cluster network %s would share %s with host addresses %s on node %s; remove them or use another VLAN: %w",
+		hnc.Spec.VlanID, hnc.Spec.ClusterNetwork, name, strings.Join(foreign, ", "), h.nodeName, iface.ErrForeignHostAddress)
 }

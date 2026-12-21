@@ -50,6 +50,40 @@ func GetClusterNetworkVlanDevice(cnName string, vlanId uint16) string {
 	return fmt.Sprintf("%s%s", GetClusterNetworkDevicePrefix(cnName), fmt.Sprint(vlanId))
 }
 
+// IsNativeHostNetworkVlan reports whether a HostNetworkConfig on vlanId uses the
+// cluster network bridge itself instead of a VLAN subinterface: VLAN 0 (untagged)
+// and VLAN 1 (the bridge's native VLAN).
+//
+// The bridge's own port has VLAN 1 as PVID and egress untagged: untagged frames are
+// assigned VLAN 1, and the bridge removes the tag before delivering frames to the
+// host. They arrive on the bridge, never on an 802.1Q subinterface, so untagged and
+// VLAN 1 are the same traffic as far as the host is concerned.
+func IsNativeHostNetworkVlan(vlanId uint16) bool {
+	return vlanId == MinVlanID || vlanId == DefaultVlanID
+}
+
+// SameHostNetworkVlan reports whether two HostNetworkConfig VLAN IDs on one cluster
+// network use the same host interface: both untagged/native (0 or 1), or equal.
+func SameHostNetworkVlan(a, b uint16) bool {
+	return a == b || (IsNativeHostNetworkVlan(a) && IsNativeHostNetworkVlan(b))
+}
+
+// GetHostNetworkDevice returns the host interface that holds the addresses of a
+// HostNetworkConfig on bridge cnBrName: the bridge itself for untagged (0) and native
+// VLAN 1 (e.g. cn2-br), otherwise its VLAN subinterface (e.g. cn2-br.2025).
+func GetHostNetworkDevice(cnBrName string, vlanId uint16) string {
+	if IsNativeHostNetworkVlan(vlanId) {
+		return cnBrName
+	}
+	return GetClusterNetworkBrVlanDevice(cnBrName, vlanId)
+}
+
+// GetClusterNetworkHostDevice is GetHostNetworkDevice keyed by cluster network name,
+// for consumers such as Harvester that need the interface name (e.g. for kube-vip).
+func GetClusterNetworkHostDevice(cnName string, vlanId uint16) string {
+	return GetHostNetworkDevice(GenerateBridgeName(cnName), vlanId)
+}
+
 func HasClusterNetworkDevicePrefix(link, prefix string) bool {
 	return strings.HasPrefix(link, prefix)
 }
