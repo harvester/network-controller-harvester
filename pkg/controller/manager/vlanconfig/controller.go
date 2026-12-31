@@ -3,11 +3,14 @@ package vlanconfig
 import (
 	"context"
 	"fmt"
+	"time"
 
+	ctlcorev1 "github.com/rancher/wrangler/v3/pkg/generated/controllers/core/v1"
 	"github.com/sirupsen/logrus"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/client-go/tools/record"
 
 	networkv1 "github.com/harvester/harvester-network-controller/pkg/apis/network.harvesterhci.io/v1beta1"
 	"github.com/harvester/harvester-network-controller/pkg/config"
@@ -25,12 +28,19 @@ type Handler struct {
 	vsCache  ctlnetworkv1.VlanStatusCache
 	vcCache  ctlnetworkv1.VlanConfigCache
 	vcClient ctlnetworkv1.VlanConfigClient
+
+	// used by the removal coordination, see removal.go
+	vcController ctlnetworkv1.VlanConfigController
+	nodeCache    ctlcorev1.NodeCache
+	recorder     record.EventRecorder
+	now          func() time.Time // replaceable in tests
 }
 
 func Register(ctx context.Context, management *config.Management) error {
 	vcs := management.HarvesterNetworkFactory.Network().V1beta1().VlanConfig()
 	vss := management.HarvesterNetworkFactory.Network().V1beta1().VlanStatus()
 	cns := management.HarvesterNetworkFactory.Network().V1beta1().ClusterNetwork()
+	nodes := management.CoreFactory.Core().V1().Node()
 
 	handler := &Handler{
 		cnClient: cns,
@@ -38,10 +48,18 @@ func Register(ctx context.Context, management *config.Management) error {
 		vsCache:  vss.Cache(),
 		vcCache:  vcs.Cache(),
 		vcClient: vcs,
+
+		vcController: vcs,
+		nodeCache:    nodes.Cache(),
+		recorder:     management.NewRecorder(ControllerName, "", ""),
+		now:          time.Now,
 	}
 
 	vcs.OnChange(ctx, ControllerName, handler.EnsureClusterNetwork)
 	vcs.OnRemove(ctx, ControllerName, handler.OnVlanConfigRemove)
+	// The finalizer of the teardown of the nodes is managed in OnChange (see removal.go), not with OnRemove.
+	vcs.OnChange(ctx, ControllerName, handler.CoordinateRemoval)
+	vss.OnChange(ctx, ControllerName, handler.EnqueueVlanConfigOfStatus)
 	vss.OnChange(ctx, ControllerName, handler.SetClusterNetworkReady)
 	vss.OnRemove(ctx, ControllerName, handler.SetClusterNetworkUnready)
 

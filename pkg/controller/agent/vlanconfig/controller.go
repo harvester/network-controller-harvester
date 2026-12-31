@@ -72,15 +72,22 @@ func Register(ctx context.Context, management *config.Management) error {
 		return fmt.Errorf("initialize error: %w", err)
 	}
 
+	// The teardown is not handled by an OnRemove (finalizer) handler of the agents, all agents would share
+	// one finalizer and the first one to finish would purge the object. The manager owns the single
+	// finalizer, and keeps the VlanConfig until the VlanStatus of every node is gone (or the removal TTL
+	// expires). The agents tear down when they see the deletion timestamp in OnChange.
 	vcs.OnChange(ctx, ControllerName, handler.OnChange)
-	vcs.OnRemove(ctx, ControllerName, handler.OnRemove)
 
 	return nil
 }
 
 func (h Handler) OnChange(_ string, vc *networkv1.VlanConfig) (*networkv1.VlanConfig, error) {
-	if vc == nil || vc.Spec.ClusterNetwork == utils.ManagementClusterNetworkName || vc.DeletionTimestamp != nil {
+	if vc == nil || vc.Spec.ClusterNetwork == utils.ManagementClusterNetworkName {
 		return nil, nil
+	}
+
+	if vc.DeletionTimestamp != nil {
+		return h.onDeleting(vc)
 	}
 
 	logrus.Infof("vlan config %s has been changed, spec: %+v", vc.Name, vc.Spec)
@@ -113,22 +120,26 @@ func (h Handler) OnChange(_ string, vc *networkv1.VlanConfig) (*networkv1.VlanCo
 	return vc, nil
 }
 
-func (h Handler) OnRemove(_ string, vc *networkv1.VlanConfig) (*networkv1.VlanConfig, error) {
-	if vc == nil || vc.Spec.ClusterNetwork == utils.ManagementClusterNetworkName {
-		return nil, nil
-	}
-
-	logrus.Infof("vlan config %s has been removed", vc.Name)
+// onDeleting tears down the VLAN of this node for a VlanConfig which is being deleted. The VlanStatus is
+// the completion record: removeVLAN deletes it when the teardown succeeded, and keeps it with Ready=false
+// and the error when it failed, then the error is returned to be retried with backoff. The VlanConfig is
+// kept by the manager (finalizer) until all the VlanStatuses are gone or the removal TTL expires.
+func (h Handler) onDeleting(vc *networkv1.VlanConfig) (*networkv1.VlanConfig, error) {
+	logrus.Infof("vlan config %s is being deleted, tear down on node %s", vc.Name, h.nodeName)
 
 	vs, err := h.getVlanStatus(vc)
 	if err != nil {
 		return nil, err
 	}
 
-	if vs != nil {
-		if err := h.removeVLAN(vs); err != nil {
-			return nil, err
-		}
+	// no vlanstatus: this node has nothing to tear down. Being deleted: the teardown is done, only the
+	// finalizer of the manager on the vlanstatus is left.
+	if vs == nil || vs.DeletionTimestamp != nil {
+		return vc, nil
+	}
+
+	if err := h.removeVLAN(vs); err != nil {
+		return nil, err
 	}
 
 	return vc, nil
