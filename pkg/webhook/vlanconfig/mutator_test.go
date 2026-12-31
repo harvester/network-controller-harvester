@@ -7,6 +7,7 @@ import (
 
 	"github.com/harvester/webhook/pkg/server/admission"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -20,10 +21,12 @@ func newNode(name string, lbs map[string]string) *corev1.Node {
 	return &corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: name, Labels: lbs}}
 }
 
-func newMutator(nodes ...*corev1.Node) *Mutator {
+func newMutator(t *testing.T, nodes ...*corev1.Node) *Mutator {
+	t.Helper()
 	cs := fake.NewSimpleClientset()
 	for _, n := range nodes {
-		_, _ = cs.CoreV1().Nodes().Create(context.TODO(), n, metav1.CreateOptions{})
+		_, err := cs.CoreV1().Nodes().Create(context.TODO(), n, metav1.CreateOptions{})
+		require.NoError(t, err)
 	}
 	return NewVlanConfigMutator(fakeclients.NodeCache(cs.CoreV1().Nodes))
 }
@@ -57,7 +60,7 @@ func matchedNodesOf(t *testing.T, p admission.Patch) []string {
 }
 
 func TestMutatorCreate(t *testing.T) {
-	m := newMutator(
+	m := newMutator(t,
 		newNode("n1", map[string]string{"zone": "a"}),
 		newNode("n2", map[string]string{"zone": "b"}),
 		newNode("witness", map[string]string{utils.HarvesterWitnessNodeLabelKey: utils.ValueTrue}),
@@ -92,7 +95,7 @@ func TestMutatorCreate(t *testing.T) {
 }
 
 func TestMutatorUpdate(t *testing.T) {
-	m := newMutator(newNode("n1", nil))
+	m := newMutator(t, newNode("n1", nil))
 	lbl := map[string]string{utils.KeyClusterNetworkLabel: "cn1"}
 
 	t.Run("deleting object is ignored", func(t *testing.T) {
@@ -147,7 +150,7 @@ func TestMatchedNodesToPatch(t *testing.T) {
 }
 
 func TestMutatorResource(t *testing.T) {
-	r := newMutator().Resource()
+	r := newMutator(t).Resource()
 	assert.Equal(t, []string{"vlanconfigs"}, r.Names)
 	assert.Equal(t, networkv1.SchemeGroupVersion.Group, r.APIGroup)
 	assert.Len(t, r.OperationTypes, 2)
