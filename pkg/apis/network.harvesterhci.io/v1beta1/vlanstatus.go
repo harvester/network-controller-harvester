@@ -59,4 +59,7 @@ type Condition struct {
 
 var (
 	Ready condition.Cond = "ready"
+	// CleanedUp is set on a per-node HostNetworkConfig status by the agent, after it has removed
+	// the local network configuration of a HostNetworkConfig which is being deleted.
+	CleanedUp condition.Cond = "cleanedUp"
 )
