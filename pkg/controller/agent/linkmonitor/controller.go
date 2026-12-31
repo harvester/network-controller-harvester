@@ -154,6 +154,7 @@ func linkToLinkStatus(l netlink.Link) networkv1.LinkStatus {
 		MAC:         l.Attrs().HardwareAddr.String(),
 		Promiscuous: l.Attrs().Promisc != 0,
 		MasterIndex: l.Attrs().MasterIndex,
+		Speed:       utils.GetLinkSpeed(l.Attrs().Name),
 	}
 
 	switch l.Attrs().OperState {

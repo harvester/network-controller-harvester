@@ -100,6 +100,12 @@ spec:
                         type: string
                       promiscuous:
                         type: boolean
+                      speed:
+                        description: |-
+                          Speed is the negotiated link speed in Mb/s as reported by the kernel.
+                          It is omitted when the speed is unknown, for example when the link has
+                          no carrier or the driver does not report a speed.
+                        type: integer
                       state:
                         enum:
                         - up
