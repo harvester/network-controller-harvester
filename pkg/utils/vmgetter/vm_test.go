@@ -85,7 +85,7 @@ func TestVMNamesWhoUseNad(t *testing.T) {
 func TestWhoUseNadsAndNames(t *testing.T) {
 	shared := newVM("default", "shared")
 	cache := &mockVMCache{byKey: map[string][]*kubevirtv1.VirtualMachine{
-		"default/nad1": {shared, newVM("default", "vm1")},
+		"default/nad1": {newVM("default", "vm1"), shared}, // unsorted on purpose, so a missing sort is caught
 		"default/nad2": {shared},
 	}}
 	g := NewVMGetter(cache)
