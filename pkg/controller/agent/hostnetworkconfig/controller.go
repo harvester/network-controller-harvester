@@ -48,8 +48,11 @@ type Handler struct {
 
 	mu            sync.Mutex
 	leaseManagers map[string]*LeaseManager
-	mgmtIntfName  string
-	ipFamily      utils.IPFamilyPolicy
+
+	// cleanupInterfaceFn replaces removeHostNetworkInterface, it is only set in tests
+	cleanupInterfaceFn func(*networkv1.HostNetworkConfig) error
+	mgmtIntfName       string
+	ipFamily           utils.IPFamilyPolicy
 }
 
 func Register(ctx context.Context, management *config.Management) error {
@@ -83,15 +86,21 @@ func Register(ctx context.Context, management *config.Management) error {
 
 	logrus.Infof("%s starts on node %s with mgmt interface %s (primary ip %v family %d), host os network stack %s", ControllerName, handler.nodeName, mgmtIntf, nodeIP, family, handler.ipFamily.String())
 
+	// The removal is not handled by an OnRemove (finalizer) handler of the agents. The manager owns
+	// the single finalizer, the agents clean up when they see the deletion timestamp in OnChange,
+	// and report it with the CleanedUp condition of their per-node status.
 	hns.OnChange(ctx, ControllerName, handler.OnChange)
-	hns.OnRemove(ctx, ControllerName, handler.OnRemove)
 
 	return nil
 }
 
 func (h *Handler) OnChange(_ string, hnc *networkv1.HostNetworkConfig) (*networkv1.HostNetworkConfig, error) {
-	if hnc == nil || hnc.DeletionTimestamp != nil {
+	if hnc == nil {
 		return nil, nil
+	}
+
+	if hnc.DeletionTimestamp != nil {
+		return h.onDeleting(hnc)
 	}
 
 	logrus.Infof("hostnetwork config %s is changed, spec: %+v", hnc.Name, hnc.Spec)
@@ -257,17 +266,72 @@ func (h *Handler) removeHostNetworkInterface(hnc *networkv1.HostNetworkConfig) e
 	return nil
 }
 
-func (h *Handler) OnRemove(_ string, hnc *networkv1.HostNetworkConfig) (*networkv1.HostNetworkConfig, error) {
-	if hnc == nil {
-		return nil, nil
+// onDeleting cleans up the local network configuration of a HostNetworkConfig which is being deleted,
+// and reports the result in the CleanedUp condition of the per-node status. The manager keeps the object
+// (finalizer) until all nodes are cleaned up or the removal TTL expires.
+//
+// A failure is returned to be retried with backoff. The status of the object is not touched when this
+// node never reported on it, there is nothing to clean up (or to report) then.
+func (h *Handler) onDeleting(hnc *networkv1.HostNetworkConfig) (*networkv1.HostNetworkConfig, error) {
+	nodeStatus, exists := hnc.Status.NodeStatus[h.nodeName]
+	if !exists || utils.IsHostNetworkConfigNodeCleanedUp(nodeStatus) {
+		return hnc, nil
 	}
 
-	logrus.Infof("hostnetwork config %s has been removed, spec: %+v", hnc.Name, hnc.Spec)
-	// OnRemove just clears up local object, but does not update CRD status due to it is vanishing
-	if err := h.removeHostNetworkInterface(hnc); err != nil {
+	logrus.Infof("hostnetwork config %s is being deleted, clean up on node %s, spec: %+v", hnc.Name, h.nodeName, hnc.Spec)
+
+	if err := h.cleanupInterface(hnc); err != nil {
+		if statusErr := h.setNodeCleanedUp(hnc, nodeStatus, false, "CleanupFailed", err.Error()); statusErr != nil {
+			logrus.Warnf("failed to report the clean up failure of host network config %s: %v", hnc.Name, statusErr)
+		}
+		return nil, fmt.Errorf("clean up host network config %s on node %s failed, error: %w", hnc.Name, h.nodeName, err)
+	}
+
+	if err := h.setNodeCleanedUp(hnc, nodeStatus, true, "CleanedUp", "the network configuration of this node has been removed"); err != nil {
 		return nil, err
 	}
 	return hnc, nil
+}
+
+func (h *Handler) cleanupInterface(hnc *networkv1.HostNetworkConfig) error {
+	if h.cleanupInterfaceFn != nil {
+		return h.cleanupInterfaceFn(hnc)
+	}
+	return h.removeHostNetworkInterface(hnc)
+}
+
+// setNodeCleanedUp patches the CleanedUp condition of this node. A JSON merge patch replaces the whole
+// conditions list, so the existing conditions are sent together with it.
+func (h *Handler) setNodeCleanedUp(hnc *networkv1.HostNetworkConfig, nodeStatus networkv1.HostNetworkConfigNodeStatus, cleaned bool, reason, message string) error {
+	conditions := utils.SetHostNetworkConfigNodeCleanedUp(nodeStatus.Conditions, cleaned, reason, message)
+
+	patchConditions := make([]map[string]interface{}, 0, len(conditions))
+	for _, c := range conditions {
+		patchConditions = append(patchConditions, map[string]interface{}{
+			"type":    c.Type,
+			"status":  string(c.Status),
+			"reason":  c.Reason,
+			"message": c.Message,
+		})
+	}
+
+	patchBytes, err := json.Marshal(map[string]interface{}{
+		"status": map[string]interface{}{
+			"nodeStatus": map[string]interface{}{
+				h.nodeName: map[string]interface{}{
+					"conditions": patchConditions,
+				},
+			},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to marshal patch: %w", err)
+	}
+
+	if _, err := h.hostNetworkClient.Patch(hnc.Name, types.MergePatchType, patchBytes, "status"); err != nil {
+		return fmt.Errorf("failed to patch the clean up status of host network config %s for node %s: %w", hnc.Name, h.nodeName, err)
+	}
+	return nil
 }
 
 // reconcile cluster network to add/delete vid to the uplink(cluster-bo) after hostnetworkconfig changes
