@@ -149,6 +149,14 @@ func (h *Handler) OnChange(_ string, hnc *networkv1.HostNetworkConfig) (*network
 	var ips *networkv1.MultiFamilyIP
 	switch hnc.Spec.Mode {
 	case IPModeDHCP:
+		// DHCPv6 gives an address without a prefix length, the on-link route has to come from
+		// the Router Advertisement, which the kernel ignores on a forwarding interface by default.
+		if ipFamilyHasIPv6(hnc.Spec.IPFamily) {
+			if err = iface.EnableIPv6RouterAdvertisements(intfName); err != nil {
+				return hnc, h.updateHostNetworkReadyStatus(hnc, fmt.Errorf("failed to accept IPv6 router advertisements on %s: %w", intfName, err), nil)
+			}
+		}
+
 		nns, err = h.startLeaseManager(bridgelink, vlanSubLink, hnc)
 		if err != nil {
 			return hnc, h.updateHostNetworkReadyStatus(hnc, err, nil)
@@ -650,4 +658,10 @@ func (h *Handler) getNodePrimaryIP() (string, int) {
 
 	logrus.Warnf("no valid node IP found in annotation alpha.kubernetes.io/provided-node-ip for node %s: %s", h.nodeName, annotationVal)
 	return "", 0
+}
+
+// ipFamilyHasIPv6 reports whether the IP family of a HostNetworkConfig includes IPv6.
+// An empty family means IPv4 only.
+func ipFamilyHasIPv6(family networkv1.IPFamily) bool {
+	return family == networkv1.IPFamilyIPv6 || family == networkv1.IPFamilyDualIPv4First
 }
